@@ -52,17 +52,29 @@ struct BudgetProgressCard: View {
     let spent: Double
     let limit: Double
     var compact = false
+    private var budgetLabel: some View {
+        Text(compact ? "\(title) \(limit.asCurrency)" : title)
+            .font(compact ? .footnote : .headline)
+            .foregroundStyle(compact ? PaperTheme.muted : PaperTheme.ink)
+    }
+    private var balanceLabel: some View {
+        Text(spent > limit ? "超支 \((spent - limit).asCurrency)" : "剩余 \((limit - spent).asCurrency)")
+            .font(compact ? .footnote.weight(.medium) : .subheadline)
+            .foregroundStyle(spent > limit ? PaperTheme.expense : PaperTheme.ink)
+            .monospacedDigit()
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 8 : 13) {
-            AdaptiveRow {
-                Text(compact ? "\(title) \(limit.asCurrency)" : title)
-                    .font(compact ? .footnote : .headline)
-                    .foregroundStyle(compact ? PaperTheme.muted : PaperTheme.ink)
-                AdaptiveSpacer()
-                Text(spent > limit ? "超支 \((spent - limit).asCurrency)" : "剩余 \((limit - spent).asCurrency)")
-                    .font(compact ? .footnote.weight(.medium) : .subheadline)
-                    .foregroundStyle(spent > limit ? PaperTheme.expense : PaperTheme.ink)
-                    .monospacedDigit().fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    budgetLabel.fixedSize()
+                    Spacer(minLength: 12)
+                    balanceLabel.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    budgetLabel
+                    balanceLabel
+                }.lineLimit(nil).fixedSize(horizontal: false, vertical: true)
             }
             GeometryReader { geometry in
                 let progress = min(max(spent / max(limit, 0.01), 0), 1)
