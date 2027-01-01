@@ -48,6 +48,7 @@ zsh scripts/archive-app-store.sh macos
 
 - [简体中文商店资料](../AppStore/Metadata/zh-Hans/3.0.0.json)
 - [审核说明](../AppStore/ReviewNotes.txt)
+- [iPhone 6.9 英寸](../AppStore/Screenshots/3.0.0/iPhone-6.9) 和 [iPad 13 英寸](../AppStore/Screenshots/3.0.0/iPad-13)截图各六张，按文件名上传。示例来自模拟器隔离数据。
 - [商店图标源文件](../App/Assets.xcassets/AppIcon.appiconset/ios-1024.png)
 
 ## 上架前验收

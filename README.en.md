@@ -13,6 +13,8 @@ Manage lists, tasks and images on Mac and iPhone. The app opens to Today, includ
 
 ## Local preview
 
+[iOS App Store build 36](docs/app-store.md) uses the existing MoneyNote listing and ledger. The personal edition uses a separate development container. Its data is not automatically merged into the store edition.
+
 The `main` branch includes the Mac and iPhone apps, CLI and tests for 3.0.0 (build 35). To update an existing checkout, run `git switch main && git pull --ff-only origin main` after saving your work. For a fresh checkout, run the following commands in the directory where you want to keep the project.
 
 ```sh

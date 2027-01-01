@@ -14,6 +14,10 @@
 
 [Mac 任务列表](docs/previews/four-mac-tasks.png) · [iPhone「今天」](docs/previews/four-phone.png) · [年视图](docs/previews/four-year-light.png) · [3.0 需求与验收](docs/requirements-3.0.md) · [原 66 项需求](<Life · OS 需求确认稿.md>)
 
+## iOS 商店版
+
+[3.0.0 构建 36](docs/app-store.md)沿用轻账记的 App Store 记录和账本。个人版仍使用独立的开发容器。安装商店版不会自动合并个人版数据。
+
 ## 本机预览
 
 `main` 包含 3.0.0（构建 35）的双端源码、命令行工具和测试。已有本地仓库请按[更新步骤](docs/resuming-development.md#更新已有仓库)操作。首次获取源码时，在准备存放工程的目录运行以下命令。
