@@ -1,6 +1,6 @@
 # 构建 Life · OS 3.0 与配置 iCloud
 
-从 [`main` 获取源码](resuming-development.md)，在仓库根目录执行命令。项目使用完整 Xcode，部署目标为 macOS 14 和 iOS 17。双端预览使用 Xcode 27.3 验证。GitHub Actions 使用 [macOS 26 工作流](../.github/workflows/ci.yml)运行核心测试、构建 Mac 预览版和 CLI。
+从 [`main` 获取源码](resuming-development.md)，在仓库根目录执行命令。项目使用完整 Xcode，部署目标为 macOS 14 和 iOS 17。双端预览使用 Xcode 27.3 验证。GitHub Actions 使用 [macOS 26 工作流](../.github/workflows/ci.yml)运行核心测试、构建 Mac 预览版和 CLI，并检验轻账记 1.5.2 和 2.0.0 数据库升级与重启。默认使用 Intel 运行器。在 Actions 中手动运行时可选 `macos-26` 验证 Apple 芯片。
 
 ## 本机预览
 
