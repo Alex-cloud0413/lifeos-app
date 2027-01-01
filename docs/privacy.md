@@ -1,41 +1,43 @@
-# Life · OS 隐私政策 / Privacy Policy
+# Life · OS 2.0 个人版隐私政策 / Privacy Policy
 
-更新日期：2026-10-03。适用于本仓库发布的 Life · OS。维护者：[Alex-cloud0413](https://github.com/Alex-cloud0413)。
+2027-01-01 更新 · 维护者 [Alex-cloud0413](https://github.com/Alex-cloud0413) · [English](#english)
 
-## 数据存储
+## 设备与 iCloud
 
-方向、专项、任务、子任务、备注、标签、模板和操作历史保存在用户设备上。启用 iCloud 时，App 使用 Apple CloudKit **当前 Apple Account 的私有数据库**同步这些数据，不使用公共数据库存储任务。设备保留离线副本；跨设备同步需要同一 Apple Account、为 App 开启 iCloud、可用的网络及 iCloud 空间。
+Life · OS 在设备上保存清单、任务、子任务、检查事项、正文、图片、排期和操作历史。预览版使用本地任务库。启用 iCloud 的版本通过 Apple CloudKit 同步到当前 Apple 账号的私有数据库。多台设备需登录同一账号，并为应用开启 iCloud。Apple 提供 iCloud 服务，适用其条款和隐私政策，数据占用用户的 iCloud 空间。
 
-开发者不接收这些任务内容，没有任务存储服务器、自建用户账号、广告或行为分析 SDK。iCloud 服务由 Apple 提供，适用 Apple 的服务条款与隐私政策；存储占用计入用户的 iCloud 配额。同步由系统安排，不保证实时完成。
+开发者不接收这些任务内容，也不运营任务存储服务器。应用没有自建账号、广告、行为分析 SDK 或广告跟踪。界面偏好和 Agent 开关保存在设备上。用于合并操作的随机设备标识随操作历史同步，不用于跟踪。
 
-App 在设备内保存界面偏好、本地 Agent 开关和随机设备标识。随机标识用于合并操作历史，不用于广告或跟踪；它随操作历史同步到用户自己的 iCloud。
+## 图片、提醒与小组件
 
-## 保留、备份与删除
+- 通过相机、相册、粘贴或系统分享加入任务的图片可随任务同步。缩略图和原图分开传输。图片分享扩展通过本机共享容器把所选图片交给主应用。
+- 启用提醒后，应用在设备上安排本地通知。通知和主屏幕小组件可能显示任务标题，请按需要调整系统显示设置。
+- iPhone 小组件读取包含清单与任务标题、标识、日期和排序信息的共享快照。快照不含正文与图片。
 
-数据由用户管理。离线修改保存在设备上，网络恢复后由系统同步。同步会传播修改与删除，**不能代替独立备份**。用户可以通过系统文件选择器导出完整备份，保存到 iCloud 云盘或自己选择的其他位置；App 不会替用户上传到其他备份服务。
+## 同步、备份与删除
 
-回收站中的任务可以恢复。清空回收站后，界面不再提供恢复入口；由于 App 使用操作历史合并多端修改，原始内容仍可能保留在历史事件及完整导出文件中。**清空回收站不是安全抹除全部历史的功能。**
+离线修改保留在设备上，联网后继续同步。同步会传递修改和删除，可能有延迟。用户可以在「设置 → 备份与恢复」导出独立备份并选择保存位置。备份含原图和完整操作历史，可能包含已删除的内容。应用不会自行把备份发送给其他备份服务。
 
-用户可在 Apple 系统的 iCloud 储存管理中删除该 App 的云端数据。各设备上的副本及已导出的备份需要分别处理；仍保存副本的设备可能再次上传数据。卸载 App 不代表删除 iCloud 数据。开发者无法代用户访问或删除其私有 iCloud 任务。
+任务删除后可在「最近删除 · 30 天」中恢复。**恢复期限不代表历史和备份中的内容已被永久清除。** 如需删除云端数据，可在系统的 iCloud 储存管理中操作。各设备的副本和已导出的备份需分别处理，保有副本的设备可能再次上传数据。卸载应用不会自动删除 iCloud 数据。开发者无法代为读取或删除用户私有库中的任务。
 
-## 本地 Agent、分享与支持
+## 本地 Agent 与主动分享
 
-Mac 上的本地 Agent 连接默认关闭，由用户主动启用或关闭。启用时，当前 Mac 登录用户下的本地程序可通过本机接口读取和修改全部任务与备注。App 不内置模型，不要求模型 API Key，也不会主动把任务发送给 AI 服务。
+Mac 本地 Agent 接口默认关闭。启用后，同一 Mac 登录用户下的本地程序可通过接口读写全部任务与附件。应用没有内置模型，不要求模型密钥，也不会主动将任务发送给 AI 服务。
 
-用户选用的 Agent 可能将读取内容传给其服务提供方；该行为取决于所选工具及其设置、隐私政策。关闭本地连接可阻止后续接口访问，但不能撤回已经被工具读取的内容。主动分享、导出或提交反馈的内容，由用户决定，按所选目标的规则处理。
+外部 Agent 可能依其设置将内容传给服务提供方。关闭连接可以阻止后续接口访问，无法撤回工具已经读取的数据。用户主动分享、导出或反馈的内容由所选服务按各自政策处理。
 
-支持页面与源代码托管在 GitHub。访问外部页面时，相关网站会按自己的政策处理访问。公开 Issue 不适合提交私人任务、完整备份、账号或设备凭据。开发者仅会看到用户主动提交的反馈；修复问题不需要用户提供完整任务库。用户可在 GitHub 编辑或删除自己提交的内容，并通过[支持页面](support.md)联系维护者。
-
-## 更新
-
-产品的数据处理方式变化时，本政策及 App 内说明会同步更新。政策发布不代表 App 已在 App Store 上架。
+源代码和支持页面托管在 GitHub。请勿在公开 Issue 中提交私人任务、备份、账号或设备凭据。用户可以在 GitHub 管理自己提交的内容，并通过[支持页面](support.md)联系维护者。
 
 ## English
 
-Life · OS stores projects, tasks, notes, templates and change history on your devices and, when iCloud is enabled, in the current Apple Account's **private CloudKit database**. The developer does not receive this content and operates no task-storage or account server. There are no ads, analytics SDKs or tracking. Apple provides iCloud under its own terms and privacy policy; data uses your iCloud storage quota. Devices must use the same Apple Account with iCloud enabled for the app. Sync is scheduled by the system and is not guaranteed to be immediate.
+Life · OS 2.0 Personal Edition stores lists, tasks, subtasks, checklists, descriptions, images, schedules and change history on your devices. Preview uses local storage. With iCloud enabled, the app syncs through the current Apple Account’s private CloudKit database. Use the same account on each device. Apple provides iCloud under its own terms and privacy policy. Your data uses your iCloud storage.
 
-Interface preferences and the Agent setting stay on device. A random device identifier is used in change history to merge edits; it syncs only as part of your private history and is not used for advertising or tracking.
+The developer does not receive this content or operate a task storage server. The app has no separate account service, ads, analytics SDKs or ad tracking. Interface preferences and the agent setting stay on the device. A random device identifier travels with change history to merge edits.
 
-Sync propagates edits and deletions and is not a separate backup. You choose where exported backups are saved. Emptying Trash removes recovery through the app interface, but **original content may remain in immutable change history and full backups**. It is not a secure erase of all history. Cloud data can be removed through Apple's iCloud storage management. Local copies on every device and exported backups must be handled separately; devices retaining data may upload it again. Uninstalling does not delete your iCloud data. The developer cannot access or delete it for you.
+Images you add can sync with tasks. Thumbnails and originals transfer separately. Share extensions pass selected images to the app through a local shared container. Local reminders and Home Screen widgets may display task titles. Widget snapshots contain list and task titles, identifiers, dates and ordering information. They exclude task descriptions and images.
 
-The Mac local Agent interface is off by default. When enabled, processes running as your current Mac user can read and modify tasks and notes. Life · OS does not send data to an AI provider; an Agent you choose may do so under its own policies. Disabling the interface stops future access but does not recall data already read. You control exports, sharing and support submissions. GitHub hosts the source and support pages; its own privacy policy applies to visits and submissions. Do not post private tasks, backups or credentials in public issues. Contact the maintainer through [Support](support.md).
+Offline changes sync when connectivity returns. Edits and deletions propagate across devices, sometimes with a delay. You choose where to save exported backups. **Originals and full change history can preserve deleted content beyond the 30-day task recovery window.** Manage cloud data in iCloud storage settings and handle local copies and backups separately. Devices with local copies may upload them again. Uninstalling the app does not remove iCloud data. The developer cannot access or delete your private tasks for you.
+
+The Mac agent interface is off by default. Enabling it allows processes running as your Mac user to read and modify all tasks and attachments. Life · OS does not send tasks to AI services. An external agent may do so under its own policies. Disabling access cannot recall data already read.
+
+GitHub hosts the source and support pages. Its policies apply to visits and submissions. Keep personal content, backups and credentials out of public issues. See [Support](support.md#english) to contact the maintainer.

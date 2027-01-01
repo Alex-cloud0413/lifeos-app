@@ -1,6 +1,6 @@
 # Life · OS 个人版开发与验收
 
-个人版基于提交 `6db3c4e` 开发，后续开发与[工程恢复](resuming-development.md)统一以 `main` 为准。项目保留原生 SwiftUI、事件存储和 Mac 本地 CLI。新版使用单独的应用标识、数据目录和云容器配置，首次启动为空。没有导入旧任务。
+个人版 2.0 的开发与[工程恢复](resuming-development.md)统一以 `main` 为准。应用使用 SwiftUI、SwiftData 和 CloudKit，Mac 提供本地 CLI。以下记录区分预览版验证与签名版真机验收。
 
 [需求原文](<../Life · OS 需求确认稿.md>) · [TickTick Mac 端 REA 证据](REA-TickTick.md) · [构建和试用](../README.md)
 
@@ -19,7 +19,7 @@ Mac 与 iPhone 模拟器上的运行截图均来自独立的样例库。Mac 任�
 
 ## 日常计划与双端图标（2027-01-01）
 
-用户已确认切换。日常计划由本机 `lifeos-plan` 通过 `~/.local/bin/lifeos-personal` 连接新版 Mac 应用。指定日期的个人行动写入收集箱或用户指定的清单，按天查重后逐项回读。未迁移旧数据。旧的 TickTick 计划技能已移出可用目录，写入失败时不会回退。新版脚本的批量新增、同名冲突、幂等和回读测试在隔离库及模拟后端完成，用户库只做日程查询。
+本次真机验收使用本机的 `lifeos-plan` 和 `~/.local/bin/lifeos-personal`。二者是验收机上的外部工具。仓库构建的 CLI 位于 `build/lifeos`。日常计划写入前按日期查重，写入后逐项回读。批量新增、同名冲突、幂等和回读测试在隔离库及模拟后端完成，个人任务库只做日程查询。
 
 Mac 与 iPhone 共用 [Icon Composer 图层](../Config/AppIcon.icon/icon.json) 和[矢量图形](../Config/AppIcon.icon/Assets/Check.svg)。关闭勾选图层的玻璃和阴影效果，外框由系统绘制。兼容用 PNG 可用 `swift scripts/make_icon.swift App/Assets.xcassets/AppIcon.appiconset` 重新生成。Build 27 两端版本和图标均已回读，Mac 共享目录读写、任务索引、文件监听及 Agent 连接正常。
 

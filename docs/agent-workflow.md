@@ -1,76 +1,32 @@
-# Agent 协作：从归类到推进
+# 用本地 Agent 管理个人版任务
 
-Agent 是你选择的本地工具。Life · OS 提供可读写的任务接口，不内置模型、聊天服务或远程代理服务器。只要 Agent 可以运行本地命令，就可以接入。
+Mac 应用负责保存任务，外部 Agent 通过 [CLI](cli.md) 调用它。应用本身不要求模型密钥。启用连接后，同一 Mac 用户下的本地程序可以读写所有清单和任务。按清单限定操作范围属于你给 Agent 的指令，应用不会按清单隔离权限。
 
-## 连接
+## 安排一次周报核对
 
-1. 构建并打开 Mac App，在「设置 → 本地 Agent」启用连接。
-2. 运行 `./build/lifeos status`。自定义签名包按 [构建说明](building.md) 设置 `LIFEOS_BUNDLE_ID`。
-3. 给 Agent 可执行文件的位置和允许操作的专项。App 可以在菜单栏继续运行；完全退出后 CLI 不可用。
+假设已明确要把「核对周报数字」安排在 2027 年 1 月 5 日上午 9 点，并放在「工作」清单。
 
-所有响应是 JSON。成功时 `ok:true`、退出码 0；失败时 `ok:false`、退出码 1。读取失败时应处理错误，不要把空响应当作空任务列表。
+1. **确认目标。** 按 [CLI 说明](cli.md#选择任务库)选择预览版或签名版，先确认连接和已有清单。
+2. **查重。** 搜索同名任务，检查清单、日期和完成状态。如果已有目标任务，读取详情后再决定是否更新。
+3. **写入并核对。** 只有确认需要新增时才执行写入。取得任务 ID 后用 `get` 回读，核对标题、日期、清单和正文。
 
-## 一轮协作的例子
-
-用户提出：“把我待整理的语言学习事项放进合适的专项，拆出下一步，但不要自动安排日期。”
-
-Agent 先读取现有结构：
+以下查询不会创建任务。
 
 ```sh
-./build/lifeos directions
-./build/lifeos projects --direction DIRECTION_ID
-./build/lifeos tasks --view inbox
-./build/lifeos tasks --project PROJECT_ID
+build/lifeos status
+build/lifeos lists
+build/lifeos tasks --search "核对周报数字"
 ```
 
-若已有“学习一门新语言”专项，应复用它。只有在用户允许新建且没有合适专项时，才创建新的专项：
+下面的示例会修改目标库。将 `LIST_ID` 替换为清单的完整 ID，同一次写入使用同一请求 ID。新的独立操作需要新的请求 ID。
 
 ```sh
-./build/lifeos new-project "学习一门新语言" --direction DIRECTION_ID --request-id language-project-01
+build/lifeos add "核对周报数字" --list LIST_ID --due "2027-01-05 09:00" --request-id report-review-20270105
 ```
 
-拿到返回的完整 ID 后，把任务放入该专项，并拆出具体行动：
+## 修改、批量与撤销
 
-```sh
-./build/lifeos update TASK_ID --project PROJECT_ID --revision CURRENT_REVISION --request-id classify-01
-./build/lifeos add "整理核心表达" --parent TASK_ID --request-id language-step-01
-./build/lifeos add "完成一次录音" --parent TASK_ID --request-id language-step-02
-./build/lifeos get TASK_ID
-./build/lifeos tasks --project PROJECT_ID
-```
-
-这里的 ID 和 revision 都来自查询结果，不能照抄占位符。移动父任务时后代会跟随，子任务继承父任务所属专项。日期可以留空。
-
-实际完成部分工作后，Agent 可以记录证据和下一步：
-
-```sh
-./build/lifeos update TASK_ID --progress 40 --status doing --notes "表达素材已整理。下一步：录制一次两分钟表达，再标记需要改进的位置。" --revision LATEST_REVISION --request-id progress-01
-```
-
-`--notes` 会替换备注字段。已有重要正文时，先读取并保留需要保留的内容；已有富文本时，按 [CLI 说明](cli.md) 同步维护 `richNotes` 与纯文本，避免格式与内容不一致。修改后回读，确认归属、正文和子任务都符合预期。
-
-## 可交给 Agent 的工作约定
-
-```text
-用 Life · OS 的 CLI 协助整理和推进我指定的专项。
-先查询方向、专项和相关任务，优先复用已有结构。
-依据我给出的范围归类，拆成可执行子任务；保留已有正文和手动添加的子任务。
-不确定归属时提出建议，不凭空补充事实或截止日期。
-每次更新前读取最新 revision；遇到冲突，重新读取并比较，不直接覆盖。
-同一次写入重试使用同一 request-id；回读确认后再报告完成。
-完成状态只依据实际完成证据；阶段进展用状态、进度和备注表达。
-删除、清空回收站、对外发布或发消息需要我明确授权。
-CLI 的成功只说明本机保存成功，不声称其他设备已经同步。
-```
-
-这些是给 Agent 的工作约定，App 不会把自然语言约定转换成权限隔离。连接可读写当前 Mac 用户的全部 App 任务，没有按 Agent 或专项划分的权限令牌。请只连接你信任且已授权的本地工具。
-
-## 并发与恢复
-
-- 相同 `requestID` 防止一次写入因重试而重复执行。
-- `expectedRevision` / `--revision` 检测已发生的修改，冲突时重新读取。
-- 更新会产生不可变事件，`history` 可查，`undo` 在不存在冲突时撤回。
-- Mac App 按顺序处理命令并保存，再交由 CloudKit 异步同步。
-- 每个 Agent 的查询范围、行动权限和结果验证由使用者与该 Agent 配置；App 不会替外部工具发布内容。
-
-完整命令、批量请求和排序协议见 [CLI 文档](cli.md)。
+- 使用 `build/lifeos get TASK_ID` 获取当前 `revision`，更新时传入 `--revision`。出现版本冲突时重新读取，避免覆盖另一端刚保存的编辑。
+- 多条任务可按[批量输入格式](cli.md#批量与冲突处理)运行 `build/lifeos add-many < tasks.json`。按返回的 ID 逐条回读。若要撤销整批，先核对历史，再对这次写入的 `eventID` 执行 `build/lifeos undo EVENT_ID`。
+- 响应中断时先查询任务和操作历史。不要改用新请求 ID 反复新增。图片写入后可用 `build/lifeos image TASK_ID 1 NEW_PATH` 将第一张原图读到新文件。
+- Mac 写入成功表示本机已保存。要验收同步，在 iPhone 上打开同一任务并核对内容。涉及图片时还要打开原图。

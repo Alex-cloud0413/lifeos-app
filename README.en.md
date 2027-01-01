@@ -1,45 +1,69 @@
-> Version 1.0 archive. The [personal edition](README.md) uses `main` for all development. See [the recovery guide](docs/resuming-development.md) to clone or update it.
+# Life · OS 2.0 Personal Edition
 
-# Life · OS
+[中文](README.md) · [Resume development](docs/resuming-development.md) · [Support](docs/support.md#english) · [Privacy](docs/privacy.md#english)
 
-Development of version 1.0 paused on November 8, 2026. Its source remains available under MIT.
+Manage lists, tasks and images on Mac and iPhone. The app opens to Today, including unfinished tasks carried forward from earlier days. Both devices work offline and sync through the same Apple Account’s private CloudKit database when connected. The interface is primarily in Chinese.
 
-**Project-centered execution, with local agents helping organize and move work forward.**
+- **Tasks** include an inbox, custom lists, one level of subtasks, checklists, repeating schedules and reminders. Insert multiple images into a rich-text description at once.
+- **Calendar** lets you drag tasks into day and week schedules. The year view shows task density by original planned date in blue and completions by actual completion date in green.
+- **Quick capture** works through ⌘⇧Space on Mac, Home Screen widgets and Shortcuts on iPhone, and the system share sheet for images on both platforms.
+- **Local agents** can use the optional Mac command-line interface. The app includes no AI service.
 
-[中文](README.md) · [Build and iCloud setup](docs/building.md) · [Agent workflow](docs/agent-workflow.md) · [CLI reference](docs/cli.md)
+[Mac tasks](docs/previews/four-mac-tasks.png) · [Today on iPhone](docs/previews/four-phone.png) · [Year view](docs/previews/four-year-light.png) · [66 requirements](<Life · OS 需求确认稿.md>)
 
-Life · OS is a native personal task app for macOS and iOS. Its structure is **Area → Project → Task → Nested subtasks**. Start with the work you want to advance; add dates when useful.
+## Local preview
 
-People work in the app. Local agents use a CLI to inspect the same structure, classify incoming tasks, break work into steps, and update progress. Changes pass through the app's command rules and enter the same history and iCloud sync pipeline.
+Use `main` for both platforms. To update an existing checkout, run `git switch main && git pull --ff-only origin main` after saving your work. For a fresh checkout, run the following commands in the directory where you want to keep the project.
 
-## Features
+```sh
+git clone --branch main https://github.com/Alex-cloud0413/lifeos-app.git
+cd lifeos-app
+```
 
-- Projects within long-term areas; nested subtasks, sibling reordering, and subtree moves.
-- Rich-text notes with a full-screen editor, progress, status, tags, priorities, and optional dates.
-- Today, next 7 days, current month, and current quarter task views grouped by project; the home screen still starts with areas.
-- A local CLI with JSON output, idempotent requests, revision checks, batch actions, templates, and undo.
-- CloudKit private database sync using **your own** Apple developer configuration, with offline storage on each device.
-- Search, filters, boards, calendar views, notes, archives, trash, Mac quick capture, iOS sharing, and Shortcuts.
-- A monochrome interface with an optional subtle paper texture.
+Install the full version of Xcode with the macOS and iOS SDKs. Both previews were tested with Xcode 27.3. The minimum deployment targets are macOS 14 and iOS 17.
 
-There is no embedded AI model or required model API key. Use an agent that can run local commands. The app does not parse natural language and intentionally omits reminders, habit tracking, Pomodoro timers, countdowns, Eisenhower matrices, and fixed retrospective templates.
+```sh
+zsh scripts/build-personal.sh
+open build/mac/Build/Products/Preview/Dayline.app
+```
 
-## Preview version 1.0
+The script also builds the iPhone Simulator app at `build/ios/Build/Products/Preview-iphonesimulator/Dayline.app` and the Mac CLI at `build/lifeos`. Preview uses a separate local store with CloudKit and shared containers disabled. Preview data does not transfer automatically to a signed build.
 
-Run these commands from the root of the extracted [1.0.0 (Build 17) source snapshot](https://github.com/Alex-cloud0413/lifeos-app/tree/6db3c4e6a1cb8dcb7c71df20a92407ee6ff50a0f).
+## Device builds and iCloud
 
-Requires macOS and full Xcode with Swift 6 (Xcode 16 or newer). The UI is currently primarily Chinese. Deployment targets are macOS 14 and iOS/iPadOS 17.
+For a new installation, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and fill in your Apple team, bundle ID, CloudKit container, App Group and URL scheme. Keep the Preview overrides and leave the local file out of Git. To resume an existing installation, preserve its identifiers and cloud environment.
+
+Build the `Dayline-Mac` and `Dayline-iOS` schemes in Debug. Both devices need the same Apple Account, CloudKit container and environment. Check the App Group entitlements for the host apps, share extensions and widget. See [signing and iCloud setup](docs/building.md).
+
+SwiftData syncs the full change history. A separate `LifeOSRecent` record speeds up foreground updates. `LifeOSImage` stores thumbnails and originals separately, so a task can arrive before its full-resolution images. See the [foreground sync results](docs/foreground-sync.md) and [two-image tests](docs/image-sync.md).
+
+## Local agents
+
+On Mac, open Settings → Local Agent → Enable Connection (「设置 → 本地 Agent → 启用连接」) and confirm. Local processes running as your Mac user can then read and modify all tasks and attachments through a Unix socket. Only enable this for tools you trust. For a signed build, set `LIFEOS_BUNDLE_ID` and `LIFEOS_URL_SCHEME` to match your app before running these read-only checks.
+
+```sh
+build/lifeos status
+build/lifeos lists
+build/lifeos tasks --view today
+build/lifeos history --limit 10
+```
+
+Run `build/lifeos help` to list commands. A successful write confirms local storage. Read the task back on the other device to confirm sync. See the [CLI reference](docs/cli.md) and [agent workflow](docs/agent-workflow.md) for batch creation, attachments and undo.
+
+## Regression checks
+
+After building the previews, run these commands from the repository root.
 
 ```sh
 swift test
-zsh scripts/build.sh preview
-open build/PreviewDerivedData/Build/Products/Preview/Dayline.app
+zsh scripts/verify-inline-images.sh
+zsh scripts/verify-mac-share.sh
+zsh scripts/verify-calendar-widget.sh build/ios/Build/Products/Preview-iphonesimulator/Dayline.app
+python3 scripts/check-personal.py
 ```
 
-Preview uses a local database and never connects to iCloud. For device builds and sync, follow [the setup guide](docs/building.md). This repository provides development source, not a universally installable signed application. No personal tasks, Apple certificates, provisioning profiles, or developer accounts are included.
+The final command exercises an isolated Mac preview store through the CLI. To test backup transfer, boot a dedicated iPhone simulator named `Life OS Preview` and run `python3 scripts/check-personal.py --simulator <UDID>` with its simulator ID. The script installs the preview, restores synthetic tasks and two original images, then exports and compares them.
 
-On Mac, enable the local agent connection in Settings, then run `./build/lifeos help`. Custom signed builds need `LIFEOS_BUNDLE_ID` set for the CLI, or an explicit `--socket` path. See the [agent workflow](docs/agent-workflow.md) and [architecture](docs/architecture.md).
+GitHub Actions runs the core tests and builds the Mac preview and CLI. See the [validation record](docs/personal-development.md) for UI, image sync and device coverage.
 
-The Xcode project and core modules retain the early internal name `Dayline`. There are no third-party Swift Package dependencies. See [validation scope](docs/verification.md), [contributing](CONTRIBUTING.md), and [security](SECURITY.md).
-
-Licensed under [MIT](LICENSE). Fork it and adapt it to how you work.
+[Architecture](docs/architecture.md) · [Interaction research](docs/REA-TickTick.md) · [Assets](docs/assets.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
