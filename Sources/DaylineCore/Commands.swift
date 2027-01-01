@@ -31,6 +31,7 @@ public struct AgentResponse: Codable, Sendable {
     public var records: [Record]
     public var eventID: String?
     public var errorCode: String?
+    public var sourceRevision: String?
     public init(ok: Bool = true, message: String = "", records: [Record] = [], eventID: String? = nil, errorCode: String? = nil) {
         self.ok = ok; self.message = message; self.records = records; self.eventID = eventID; self.errorCode = errorCode
     }
@@ -55,6 +56,10 @@ public enum Commands {
         guard request.version == 1 else { throw CommandError("unsupported_version", "不支持的协议版本。") }
         guard !request.requestID.isEmpty, request.requestID.utf8.count <= 200 else { throw CommandError("invalid_request", "requestID 不能为空或超过 200 字节。") }
         if p.eventIDs.contains(request.requestID) {
+            if request.command == "task.createBatch", let items = request.fields["items"]?.strings, items.count <= 300 {
+                let records = items.indices.compactMap { p.records["task:\(request.requestID)/\($0)"] }
+                return PreparedCommand(response: AgentResponse(message: "此前批次已保存，没有重复执行。", records: records, eventID: request.requestID))
+            }
             let kind = ["direction.add":"direction", "list.add":"list", "filter.add":"filter", "template.save":"template"][request.command] ?? "task"
             let record = p.records[request.id ?? "\(kind):\(request.requestID)"]
             return PreparedCommand(response: AgentResponse(message: "此前操作已保存；没有重复执行。", records: record.map { [$0] } ?? [], eventID: request.requestID))
@@ -70,10 +75,12 @@ public enum Commands {
         var changes: [Change] = []
         var resultIDs: [String] = []
         switch request.command {
-        case "trash.list": return result(p.trashRecords)
+        case "task.rollover":
+            changes = PersonalRollover.changes(in: p, now: now, calendar: calendar)
+        case "trash.list": return result(p.trashRecords(at: now, calendar: calendar))
         case "trash.empty":
             guard request.fields["confirm"]?.flag == true else { throw CommandError("confirmation_required", "清空后无法在 App 中恢复，请先确认。") }
-            let records = p.trashRecords
+            let records = p.trashRecords(at: now, calendar: calendar)
             guard request.fields["ids"]?.strings == records.map(\.id), request.fields["revisions"]?.strings == records.map(\.revision) else {
                 throw CommandError("revision_conflict", "回收站内容已改变，请重新查看并确认。")
             }
@@ -89,60 +96,50 @@ public enum Commands {
         case "filter.list": return result(p.filters)
         case "task.add":
             let id = "task:\(request.requestID)"
+            guard p.records[id] == nil else { throw CommandError("request_conflict", "该操作 ID 对应的任务已经存在。") }
             var fields: [String: Value] = ["title": .string(""), "priority": .number(0), "listID": .string("inbox"), "completed": .flag(false), "trashed": .flag(false), "allDay": .flag(true), "recurrence": .string("none"), "createdAt": .date(now)]
             fields.merge(request.fields) { _, new in new }
             if request.fields["listID"] == nil, let parent = fields["parentID"]?.string, let r = p.records[parent] { fields["listID"] = .string(r.listID) }
-            try validateTask(request.fields, combined: fields, id: id, p: p)
+            try validateTask(request.fields, combined: fields, id: id, p: p, calendar: calendar)
+            if let due = fields["due"]?.date { fields["originalDue"] = .date(due) }
+            if fields["notes"] != nil || fields["richNotes"] != nil { fields["bodyHead"] = .string(request.requestID) }
             changes = [Change(entity: id, fields: fields)]; resultIDs = [id]
         case "task.update":
             let r = try record()
             guard !p.isHidden(r) else { throw CommandError("in_trash", "先从回收站恢复任务，再进行编辑。") }
             if let type = request.fields["itemType"]?.string, type != (r.isNote ? "note" : "task") { throw CommandError("use_conversion", "类型转换请使用 task.convert，以正确处理日期与完成状态。") }
             var patch = request.fields
+            let expectedBodyHead = patch.removeValue(forKey: "expectedBodyHead")?.string
+            let scope = patch.removeValue(forKey: "repeatScope") ?? .string("future")
+            guard scope == .string("future") || scope == .string("this") else {
+                throw CommandError("invalid_scope", "请选择仅本次或本次及以后。")
+            }
             if patch["listID"] == nil, let parent = patch["parentID"]?.string, let parentTask = p.records[parent] { patch["listID"] = .string(parentTask.listID) }
             var combined = r.fields; combined.merge(patch) { _, new in new }
-            try validateTask(patch, combined: combined, id: r.id, p: p)
+            try validateTask(patch, combined: combined, id: r.id, p: p, calendar: calendar)
             if patch.allSatisfy({ r[$0.key] == $0.value }) { return result([r]) }
+            PersonalRollover.prepareEdit(&patch, task: r, currentOnly: scope == .string("this"), revision: request.requestID)
+            if let expectedBodyHead, patch["bodyHead"] != nil { patch["bodyBase"] = .string(expectedBodyHead) }
             changes = [Change(entity: r.id, fields: patch)]; resultIDs = [r.id]
             if let project = patch["listID"]?.string, project != r.listID {
                 changes += Structure.descendants(of: r.id, in: p).map { Change(entity: $0.id, fields: ["listID": .string(project)]) }
             }
         case "task.complete":
             let r = try record()
-            guard !p.isHidden(r) else { throw CommandError("in_trash", "无法完成回收站中的任务。") }
+            // A widget can enqueue a completion offline. By the time the app
+            // imports the queue, another device may have skipped this occurrence.
+            // Only accept its original day and never bypass an explicit deletion.
+            let widgetReplay = request.requestID.hasPrefix("widget-")
+                && UUID(uuidString: String(request.requestID.dropFirst("widget-".count))) != nil
+                && r.skipped && !r.trashed && r.due.map { calendar.isDate($0, inSameDayAs: now) } == true
+                && !TaskOutline.ancestors(of: r, records: p.records).contains(where: \.trashed)
+            guard !p.isHidden(r) || widgetReplay else { throw CommandError("in_trash", "无法完成回收站中的任务。") }
             guard !r.isNote else { throw CommandError("is_note", "笔记没有完成状态，请先转换为任务。") }
             if r.completed { return result([r]) }
-            var descendants: [Record] = []
-            func collect(_ id: String) {
-                for child in p.children(of: id) where !descendants.contains(where: { $0.id == child.id }) { descendants.append(child); collect(child.id) }
-            }
-            collect(r.id)
-            changes = ([r] + descendants).filter { !$0.completed && !$0.isNote }.map { Change(entity: $0.id, fields: ["completed": .flag(true), "completedAt": .date(now)]) }
+            changes = PersonalRollover.complete(r, in: p, now: now, calendar: calendar)
             resultIDs = [r.id]
-            if let due = r.due, let next = Recurrence.next(after: due, rule: r.recurrence, calendar: calendar, anchor: r["repeatAnchor"].date ?? due) {
-                let series = r["seriesID"].string ?? r.id
-                let nextID = "\(series)@\(DateCodec.format(next))"
-                if p.records[nextID] == nil {
-                    var fields = r.fields
-                    fields["due"] = .date(next); fields["completed"] = .flag(false); fields["completedAt"] = .null
-                    fields["progress"] = .number(0); fields["createdAt"] = .date(now); fields["status"] = .string("todo")
-                    fields["seriesID"] = .string(series); fields["repeatAnchor"] = .date(r["repeatAnchor"].date ?? due)
-                    if let end = r.end { fields["end"] = .date(next.addingTimeInterval(end.timeIntervalSince(due))) }
-                    fields.removeValue(forKey: "reminder")
-                    changes.append(Change(entity: nextID, fields: fields))
-                    for child in descendants {
-                        var f = child.fields; f["completed"] = .flag(false); f["completedAt"] = .null; f["createdAt"] = .date(now)
-                        f["progress"] = .number(0)
-                        f["parentID"] = .string(child.parentID == r.id ? nextID : "\(nextID)/\(child.parentID!)")
-                        if let childDue = child.due { f["due"] = .date(next.addingTimeInterval(childDue.timeIntervalSince(due))) }
-                        if let childEnd = child.end { f["end"] = .date(next.addingTimeInterval(childEnd.timeIntervalSince(due))) }
-                        f.removeValue(forKey: "reminder")
-                        changes.append(Change(entity: "\(nextID)/\(child.id)", fields: f))
-                    }
-                } else if let existing = p.records[nextID], existing.trashed && !existing.completed {
-                    changes.append(Change(entity: nextID, fields: ["trashed": .flag(false)]))
-                }
-                changes.append(Change(entity: r.id, fields: ["successorID": .string(nextID)])); resultIDs.append(nextID)
+            if let successor = changes.first(where: { $0.entity == r.id && $0.fields["successorID"] != nil })?.fields["successorID"]?.string {
+                resultIDs.append(successor)
             }
         case "task.reopen":
             let r = try record()
@@ -152,7 +149,13 @@ public enum Commands {
             changes = [Change(entity: r.id, fields: ["completed": .flag(false), "completedAt": .null])]; resultIDs = [r.id]
         case "task.trash", "task.restore":
             let r = try record()
-            changes = [Change(entity: r.id, fields: ["trashed": .flag(request.command == "task.trash")])]; resultIDs = [r.id]
+            let trashing = request.command == "task.trash"
+            if !trashing && p.trashExpired(r, now: now, calendar: calendar) {
+                throw CommandError("trash_expired", "任务删除已满 30 天，无法恢复。")
+            }
+            if trashing == r.trashed { return result([r]) }
+            changes = [Change(entity: r.id, fields: ["trashed": .flag(trashing), "trashedAt": .date(trashing ? now : nil)])]
+            resultIDs = [r.id]
         case "list.add", "filter.add":
             let kind = request.command == "list.add" ? "list" : "filter"
             let id = "\(kind):\(request.requestID)"
@@ -169,27 +172,34 @@ public enum Commands {
         // Record even an empty clear attempt so a retry cannot clear newly trashed content.
         if changes.isEmpty && request.command != "trash.empty" { return result([]) }
         let event = ChangeEvent(id: request.requestID, actor: actor, clock: p.clock + 1, createdAt: now, changes: changes)
-        // Return the projected result without replacing existing records.
-        var records = p.records
-        for c in changes {
-            var r = records[c.entity] ?? Record(id: c.entity, kind: c.kind, fields: [:], revision: "")
-            r.fields.merge(c.fields) { _, new in new }; r.revision = event.id; records[c.entity] = r
-        }
-        return PreparedCommand(event: event, response: AgentResponse(message: "已保存到本机；iCloud 由系统异步同步。", records: resultIDs.compactMap { records[$0] }, eventID: event.id))
+        var next = p
+        next.apply(event)
+        return PreparedCommand(event: event, response: AgentResponse(message: "已保存到本机，iCloud 由系统异步同步。", records: resultIDs.compactMap { next.records[$0] }, eventID: event.id))
     }
 
-    static func validateTask(_ patch: [String: Value], combined fields: [String: Value], id: String, p: Projection) throws {
+    static func validateTask(_ patch: [String: Value], combined fields: [String: Value], id: String, p: Projection, calendar: Calendar = .current) throws {
         let strings: Set<String> = ["title", "notes", "richNotes", "itemType", "listID", "recurrence", "status", "section"]
         let nullableStrings: Set<String> = ["parentID"]
-        let dates: Set<String> = ["due", "end"]
+        let dates: Set<String> = ["due", "end", "reminder", "repeatUntil"]
         for (key, value) in patch {
+            if key == "richNotes" && value == .null { continue }
             if strings.contains(key) { guard let s = value.string, s.utf8.count <= (key == "richNotes" ? 500_000 : 100_000) else { throw CommandError("invalid_field", "\(key) 必须为文本，且不超过 100 KB。") } }
             else if nullableStrings.contains(key) { guard value == .null || value.string != nil else { throw CommandError("invalid_field", "\(key) 必须为文本或空值。") } }
             else if dates.contains(key) { guard value == .null || value.date != nil else { throw CommandError("invalid_date", "\(key) 必须是含时区的 ISO 8601 日期或空值。") } }
             else if key == "priority" { guard let v = value.number, (0...3).contains(v) else { throw CommandError("invalid_priority", "优先级范围为 0–3。") } }
             else if key == "progress" { guard let v = value.number, (0...100).contains(v) else { throw CommandError("invalid_progress", "进度范围为 0–100。") } }
             else if key == "rank" { guard value.number != nil else { throw CommandError("invalid_rank", "排序值必须为整数。") } }
-            else if ["allDay", "pinned"].contains(key) { guard value.flag != nil else { throw CommandError("invalid_field", "allDay 必须为布尔值。") } }
+            else if ["allDay", "pinned", "remindAtDue"].contains(key) { guard value.flag != nil else { throw CommandError("invalid_field", "该选项必须为布尔值。") } }
+            else if ["repeatCount", "repeatInterval"].contains(key) {
+                guard value == .null || (1...36500).contains(value.number ?? 0) else {
+                    throw CommandError("invalid_repeat", "重复次数或间隔须为 1 至 36500 之间的整数。")
+                }
+            }
+            else if ["checklist", "checkedItems"].contains(key) {
+                guard let values = value.strings, values.count <= 1000, values.reduce(0, { $0 + $1.utf8.count }) <= 100_000 else {
+                    throw CommandError("invalid_checklist", "检查事项须为不超过 1000 项和 100 KB 的文本数组。")
+                }
+            }
             else if key == "tags" { guard let tags = value.strings, tags.count <= 50, tags.allSatisfy({ !$0.isEmpty && $0.count < 100 }) else { throw CommandError("invalid_tags", "标签必须为最多 50 个非空文本。") } }
             else { throw CommandError("unknown_field", "不允许修改字段：\(key)") }
         }
@@ -203,13 +213,24 @@ public enum Commands {
         let recurrence = fields["recurrence"]?.string ?? "none"
         guard Recurrence.choices.contains(recurrence) else { throw CommandError("invalid_recurrence", "不支持的重复规则。") }
         guard recurrence == "none" || fields["due"]?.date != nil else { throw CommandError("missing_due", "重复任务需要设置日期。") }
+        if fields["remindAtDue"]?.flag == true {
+            guard let due = fields["due"]?.date, fields["reminder"]?.date == nil || fields["reminder"]?.date == due else {
+                throw CommandError("invalid_reminder", "到点提醒需要任务日期，不能同时设置另一个提醒。")
+            }
+        }
         if let end = fields["end"]?.date {
-            guard let due = fields["due"]?.date, end > due else { throw CommandError("invalid_duration", "结束时间必须晚于开始时间。") }
+            guard let due = fields["due"]?.date, end > due, calendar.isDate(due, inSameDayAs: end) else {
+                throw CommandError("invalid_duration", "结束时间必须在同一天内，且晚于开始时间。")
+            }
         }
         if let status = fields["status"]?.string, !["todo", "doing"].contains(status) { throw CommandError("invalid_status", "状态为 todo 或 doing；完成请使用 task.complete。") }
         if let parent = fields["parentID"]?.string {
             guard let r = p.records[parent], r.kind == "task", !p.isHidden(r) else { throw CommandError("invalid_parent", "父任务不存在或已移入回收站。") }
-            guard r.listID == list else { throw CommandError("parent_project", "子任务必须与父任务属于同一专项；移动父任务会一起移动子任务。") }
+            guard r.listID == list else { throw CommandError("parent_project", "子任务随父任务一起移动到同一清单。") }
+            if p.records[id]?.parentID != parent,
+               r.parentID != nil || p.records.values.contains(where: { $0.parentID == id && !$0.purged }) {
+                throw CommandError("subtask_depth", "只支持一层子任务。请先将已有子任务移出。")
+            }
             var current: String? = parent; var seen: Set<String> = [id]
             while let key = current {
                 guard seen.insert(key).inserted else { throw CommandError("parent_cycle", "子任务不能形成循环。") }

@@ -5,13 +5,15 @@ import Darwin
 public enum LocalTransport {
     public static var candidates: [String] {
         let home = String(cString: getpwuid(getuid()).pointee.pw_dir)
-        let bundleID = ProcessInfo.processInfo.environment["LIFEOS_BUNDLE_ID"] ?? "com.example.LifeOS"
-        return socketCandidates(home: home, bundleIdentifier: bundleID)
+        let selected = ProcessInfo.processInfo.environment["LIFEOS_BUNDLE_ID"]
+        let paths = socketCandidates(home: home, bundleIdentifier: selected ?? "com.example.LifeOS.Personal")
+        // An explicit signed target must never fall back to an open Preview database.
+        return selected == nil ? paths : Array(paths.prefix(1))
     }
     public static func socketCandidates(home: String, bundleIdentifier: String) -> [String] {
         [
-            home + "/Library/Containers/" + bundleIdentifier + "/Data/Library/Application Support/DL/cli.sock",
-            home + "/Library/Application Support/LifeOS/cli.sock"
+            home + "/Library/Containers/" + bundleIdentifier + "/Data/.lifeos/cli.sock",
+            home + "/Library/Application Support/LifeOS-Personal/cli.sock"
         ]
     }
 

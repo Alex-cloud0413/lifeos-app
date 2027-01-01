@@ -2,106 +2,159 @@ import Foundation
 import DaylineCore
 
 let help = """
-Life · OS — 本地任务与日历 CLI（JSON 输出）
+Life · OS 个人版 · 本地任务与日历
 
 lifeos status
-lifeos tasks [--direction ID] [--project ID] [--view all|today|next7days|month|quarter|completed|trash] [--tag TAG] [--search TEXT]
-lifeos get ID
-lifeos add "写周报" [--due "2026-09-14 09:00"] [--project ID] [--repeat weekly]
+lifeos tasks [--list ID] [--view all|inbox|today|completed|trash] [--search TEXT]
+lifeos lists | new-list NAME [--color blue] | update-list ID --title NAME
+lifeos get ID | link ID | history [ID] | undo EVENT_ID
+lifeos add "写周报" [--due "2027-01-05 09:00"] [--list ID] [--parent ID]
 lifeos update ID [--title TEXT] [--notes TEXT] [--due DATE|none] [--end DATE|none]
-                  [--priority 0..3] [--tags a,b] [--parent ID|none]
-                  [--repeat none|daily|weekdays|weekly|biweekly|monthly|yearly] [--status todo|doing]
-                  [--revision REVISION]
-lifeos complete ID | reopen ID | trash ID | restore ID
-lifeos empty-trash --confirm true
-lifeos directions | new-direction NAME | update-direction ID --title NAME
-lifeos projects [--direction ID] | new-project NAME --direction ID | update-project ID --direction ID
-lifeos duplicate ID | save-template ID | use-template TEMPLATE_ID
-lifeos templates | history [TASK_ID] [--offset N] [--limit 50]
-lifeos undo EVENT_ID | link ID
-lifeos convert ID --type task|note
-更新可加：--progress 0..100 --pinned true|false --section NAME
-使用模板可加：--anchor DATE --title TEXT
+                 [--reminder due|DATE|none] [--repeat daily|weekdays|weekends|weekly|monthly|yearly|custom|afterCompletion|none]
+                 [--interval DAYS] [--until DATE] [--count N] [--scope this|future]
+                 [--pinned true|false] [--parent ID|none] [--revision REVISION]
+lifeos duplicate ID | complete ID | reopen ID | trash ID | restore ID
+lifeos add-many < tasks.json    # 输入 task.add 字段对象数组
+lifeos attach ID IMAGE_PATH | image ID INDEX OUTPUT_PATH   # 图片从 1 开始编号
 lifeos rpc < request.json
-
-通用参数：--request-id ID（变更重试沿用同一 ID）、--socket PATH
---priority 3 为高优先级。标题原样保存，不解析任何自然语言、#标签或 !优先级。
-日期使用本机时区，或带时区的 ISO 8601。JSON 响应 ok=false 时退出码为 1。
-所有写入都经过 App；不会直接编辑数据库。Mac App 需要保持运行。
+通用参数 --request-id ID、--socket PATH。日期使用本机时区或带时区的 ISO 8601。
+首次在 Mac 设置里启用本地 Agent。以后默认按应用标识在后台唤起。
 """
+
+private func send(_ request: AgentRequest, path: String?) throws -> AgentResponse {
+    do { return try LocalTransport.call(request, path: path) }
+    catch let error as CommandError where error.code == "app_unavailable" {
+        let env = ProcessInfo.processInfo.environment
+        guard path == nil, env["LIFEOS_SOCKET"] == nil else { throw error }
+        let launch = Process()
+        launch.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        if let app = env["LIFEOS_APP_PATH"] {
+            launch.arguments = ["-g", app]
+        } else {
+            launch.arguments = ["-g", "-b", env["LIFEOS_BUNDLE_ID"] ?? "com.example.LifeOS.Personal"]
+        }
+        try launch.run(); launch.waitUntilExit()
+        guard launch.terminationStatus == 0 else { throw error }
+        for _ in 0..<50 {
+            Thread.sleep(forTimeInterval: 0.15)
+            do { return try LocalTransport.call(request, path: nil) }
+            catch let failure as CommandError where failure.code == "app_unavailable" { continue }
+        }
+        throw error
+    }
+}
+
+private func transfer(_ command: String, _ args: [String], _ request: AgentRequest, _ path: String?) throws -> AgentResponse {
+    var request = request
+    if command == "attach" {
+        guard args.count == 2 else { throw CommandError("usage", "attach 需要任务 ID 和本地图片路径。") }
+        let url = URL(fileURLWithPath: args[1])
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let key = UUID().uuidString
+        var offset = 0
+        while let bytes = try file.read(upToCount: 450_000), !bytes.isEmpty {
+            let response = try send(AgentRequest(command: "image.chunk", id: key, fields: ["offset":.number(offset), "data":.string(bytes.base64EncodedString())]), path: path)
+            guard response.ok else { return response }
+            offset += bytes.count
+        }
+        request.id = args[0]; request.fields = ["transfer":.string(key)]
+        return try send(request, path: path)
+    }
+    guard args.count == 3, let index = Int(args[1]), index > 0 else { throw CommandError("usage", "image 需要任务 ID、从 1 开始的图片序号和另存路径。") }
+    let output = URL(fileURLWithPath: args[2])
+    request.id = args[0]
+    var data = Data()
+    while true {
+        request.fields = ["index":.number(index - 1), "offset":.number(data.count)]
+        let response = try send(request, path: path)
+        guard response.ok else { return response }
+        guard let revision = response.sourceRevision, request.expectedRevision == nil || request.expectedRevision == revision else {
+            throw CommandError("revision_conflict", "任务版本已变化，未写入输出文件。")
+        }
+        request.expectedRevision = revision
+        guard let chunk = Data(base64Encoded: response.message) else { throw CommandError("transfer", "图片传输失败。") }
+        data.append(chunk)
+        if chunk.count < 450_000 { break }
+    }
+    try data.write(to: output, options: .withoutOverwriting)
+    return AgentResponse(message: output.path)
+}
 
 func run() throws -> AgentResponse? {
     var args = Array(CommandLine.arguments.dropFirst())
     guard let command = args.first, !["help", "--help", "-h"].contains(command) else { print(help); return nil }
     args.removeFirst()
-    var opts: [String: String] = [:]; var positional: [String] = []
-    while !args.isEmpty {
-        let arg = args.removeFirst()
+    var opts: [String:String] = [:]
+    var positions = [String]()
+    while let arg = args.first {
+        args.removeFirst()
         if arg.hasPrefix("--") {
-            guard !args.isEmpty, !args[0].hasPrefix("--") else { throw CommandError("missing_option", "\(arg) 缺少参数。") }
+            guard let value = args.first, !value.hasPrefix("--") else { throw CommandError("missing_option", "\(arg) 缺少参数。") }
             opts[arg] = args.removeFirst()
-        } else { positional.append(arg) }
+        } else { positions.append(arg) }
     }
-    let allowed: Set<String> = ["--direction", "--project", "--view", "--list", "--tag", "--search", "--title", "--notes", "--due", "--end", "--priority", "--tags", "--parent", "--repeat", "--status", "--revision", "--request-id", "--socket", "--color", "--progress", "--pinned", "--section", "--type", "--anchor", "--limit", "--offset", "--confirm"]
-    for option in opts.keys where !allowed.contains(option) { throw CommandError("unknown_option", "未知选项：\(option)") }
-    if command == "rpc" {
+    let allowed: Set<String> = ["--view","--list","--search","--title","--notes","--due","--end","--parent","--repeat","--revision",
+                                "--request-id","--socket","--color","--pinned","--limit","--offset","--reminder","--scope","--interval","--count","--until"]
+    for key in opts.keys where !allowed.contains(key) { throw CommandError("unknown_option", "未知选项 \(key)") }
+    let path = opts["--socket"]
+    let requestID = opts["--request-id"] ?? UUID().uuidString
+    if command == "rpc" || command == "add-many" {
         let input = FileHandle.standardInput.readDataToEndOfFile()
         guard input.count <= 1_048_576 else { throw CommandError("too_large", "输入超过 1 MB。") }
-        return try LocalTransport.call(JSONDecoder().decode(AgentRequest.self, from: input), path: opts["--socket"])
+        if command == "rpc" { return try send(JSONDecoder().decode(AgentRequest.self, from: input), path: path) }
+        let items = try JSONDecoder().decode([[String: Value]].self, from: input)
+        let strings = try items.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+        return try send(AgentRequest(command:"task.createBatch", requestID: requestID, fields: ["items": .strings(strings)]), path: path)
     }
-    if command == "empty-trash" {
-        guard opts["--confirm"] == "true", positional.isEmpty else { throw CommandError("confirmation_required", "清空后无法在 App 中恢复。确认后使用 empty-trash --confirm true。") }
-        let preview = try LocalTransport.call(AgentRequest(command: "trash.list"), path: opts["--socket"])
-        guard preview.ok else { return preview }
-        return try LocalTransport.call(AgentRequest(command: "trash.empty", requestID: opts["--request-id"] ?? UUID().uuidString,
-            fields: ["confirm": .flag(true), "ids": .strings(preview.records.map(\.id)), "revisions": .strings(preview.records.map(\.revision))]), path: opts["--socket"])
+    let names = ["status":"status", "tasks":"task.list", "lists":"list.list", "new-list":"list.add", "update-list":"list.update",
+                 "get":"task.get", "add":"task.add", "update":"task.update", "complete":"task.complete", "reopen":"task.reopen",
+                 "trash":"task.trash", "restore":"task.restore", "duplicate":"task.duplicate", "history":"history.list",
+                 "undo":"event.undo", "link":"task.get", "attach":"image.append", "image":"image.read"]
+    guard let operation = names[command] else { throw CommandError("unknown_command", "运行 lifeos help 查看用法。") }
+    var request = AgentRequest(command: operation, requestID: requestID, expectedRevision: opts["--revision"])
+    if ["attach","image"].contains(command) { return try transfer(command, positions, request, path) }
+    if ["get","update","update-list","complete","reopen","trash","restore","duplicate","undo","link"].contains(command) {
+        guard positions.count == 1 else { throw CommandError("missing_id", "需要一个完整 ID。") }
+        request.id = positions[0]
     }
-    let mapping = ["directions":"direction.list", "new-direction":"direction.add", "update-direction":"direction.update", "projects":"project.list", "new-project":"project.add", "update-project":"project.update", "status": "status", "tasks": "task.list", "get": "task.get", "add": "task.add", "update": "task.update", "complete": "task.complete", "reopen": "task.reopen", "trash": "task.trash", "restore": "task.restore", "lists": "list.list", "new-list": "list.add", "duplicate": "task.duplicate", "templates": "template.list", "save-template": "template.save", "use-template": "template.use", "history": "history.list", "undo": "event.undo", "link": "task.get", "convert": "task.convert"]
-    guard let operation = mapping[command] else { throw CommandError("unknown_command", "未知命令：\(command)。运行 lifeos help 查看用法。") }
-    var request = AgentRequest(command: operation, requestID: opts["--request-id"] ?? UUID().uuidString, expectedRevision: opts["--revision"])
-    if ["update-direction", "update-project", "get", "update", "complete", "reopen", "trash", "restore", "duplicate", "save-template", "use-template", "undo", "link", "convert"].contains(command) {
-        guard positional.count == 1 else { throw CommandError("missing_id", "需要一个完整任务 ID。") }; request.id = positional[0]
-    }
-    if command == "history", let id = positional.first { request.id = id }
-    for option in ["--offset", "--limit"] { if let raw = opts[option] { guard let n = Int(raw) else { throw CommandError("invalid_page", "分页参数应为整数。") }; request.fields[String(option.dropFirst(2))] = .number(n) } }
-    if command == "add" {
-        guard !positional.isEmpty else { throw CommandError("missing_title", "请输入任务标题。") }
-        request.fields = ["title": .string(positional.joined(separator: " "))]
-    } else if ["new-list", "new-project", "new-direction"].contains(command) {
-        request.fields["title"] = .string(positional.joined(separator: " "))
-        if command == "new-list" { request.fields["color"] = .string(opts["--color"] ?? "blue") }
-    }
-    if let project = opts["--project"] { request.fields["listID"] = .string(project) }
-    if let direction = opts["--direction"], command != "tasks" { request.fields["directionID"] = direction == "none" ? .null : .string(direction) }
-    for (option, field) in ["--title": "title", "--notes": "notes", "--list": "listID", "--repeat": "recurrence", "--status": "status", "--section": "section", "--type": "itemType"] {
-        if let value = opts[option], command != "tasks" { request.fields[field] = .string(value) }
-    }
-    for (option, field) in ["--due": "due", "--end": "end", "--anchor": "anchor"] {
-        if let value = opts[option] {
-            if value == "none" { request.fields[field] = .null }
-            else {
-                guard let date = ExplicitDate.parseDate(value) else { throw CommandError("invalid_date", "无法识别日期：\(value)") }
-                request.fields[field] = .date(date)
-                if field == "due" { request.fields["allDay"] = .flag(value.count == 10) }
-            }
+    if command == "history" { request.id = positions.first }
+    if command == "add" || command == "new-list" { request.fields["title"] = .string(positions.joined(separator: " ")) }
+    if command == "tasks" {
+        let view = opts["--view"] ?? "all"
+        guard ["today","all","inbox","completed","trash"].contains(view) else { throw CommandError("view", "不支持这个视图。") }
+        request.filter = TaskFilter(view: view == "inbox" ? "all" : view, listID: view == "inbox" ? "inbox" : opts["--list"],
+                                    search: opts["--search"] ?? "", includeCompleted: opts["--search"] != nil)
+    } else {
+        for (flag,key) in ["--title":"title","--notes":"notes","--repeat":"recurrence","--scope":"repeatScope","--list":"listID","--color":"color"] {
+            if let value = opts[flag] { request.fields[key] = .string(value) }
         }
     }
-    if let value = opts["--priority"] {
-        guard let priority = Int(value) else { throw CommandError("invalid_priority", "优先级必须是 0–3 的整数。") }; request.fields["priority"] = .number(priority)
+    for (flag,key) in ["--offset":"offset","--limit":"limit","--interval":"repeatInterval","--count":"repeatCount"] {
+        if let value = opts[flag] {
+            guard let number = Int(value) else { throw CommandError("integer", "参数必须为整数。") }
+            request.fields[key] = .number(number)
+        }
     }
-    if let value = opts["--progress"] {
-        guard let n = Int(value), (0...100).contains(n) else { throw CommandError("invalid_progress", "进度必须为 0–100。") }
-        request.fields["progress"] = .number(n)
+    for (flag,key) in ["--due":"due","--end":"end","--reminder":"reminder","--until":"repeatUntil"] {
+        guard let value = opts[flag] else { continue }
+        if key == "reminder" {
+            request.fields["remindAtDue"] = .flag(value == "due")
+            if value == "due" { request.fields["reminder"] = .null; continue }
+        }
+        if value == "none" { request.fields[key] = .null; continue }
+        guard let date = ExplicitDate.parseDate(value) else { throw CommandError("invalid_date", "日期格式无效。") }
+        request.fields[key] = .date(date)
+        if key == "due" { request.fields["allDay"] = .flag(value.count == 10) }
     }
-    if let value = opts["--pinned"] {
-        guard ["true", "false"].contains(value) else { throw CommandError("invalid_flag", "置顶请使用 true 或 false。") }
-        request.fields["pinned"] = .flag(value == "true")
-    }
-    if command == "link", let id = request.id { let result = try LocalTransport.call(request, path: opts["--socket"]); return result.ok ? AgentResponse(message: TaskLink.url(id).absoluteString) : result }
-    if let tags = opts["--tags"] { request.fields["tags"] = .strings(tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }) }
     if let parent = opts["--parent"] { request.fields["parentID"] = parent == "none" ? .null : .string(parent) }
-    if command == "tasks" { request.filter = TaskFilter(view: opts["--view"] ?? "all", listID: opts["--project"] ?? opts["--list"], tag: opts["--tag"], search: opts["--search"] ?? ""); request.filter?.directionID = opts["--direction"] }
-    return try LocalTransport.call(request, path: opts["--socket"])
+    if let value = opts["--pinned"] {
+        guard let state = Bool(value) else { throw CommandError("bool", "置顶请使用 true 或 false。") }
+        request.fields["pinned"] = .flag(state)
+    }
+    let result = try send(request, path: path)
+    if command == "link", result.ok, let id = request.id { return AgentResponse(message: TaskLink.url(id).absoluteString) }
+    return result
 }
 
 do {

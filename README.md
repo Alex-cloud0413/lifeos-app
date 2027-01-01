@@ -1,93 +1,53 @@
-<p align="center"><img src="App/Assets.xcassets/AppIcon.appiconset/mac-128@2x.png" width="112" alt="Life · OS icon"></p>
+# Life · OS 个人版
 
-# Life · OS
+Mac 与 iPhone 上的个人任务、日历和图片记录。默认打开「今天」，通过本地 CLI 连接外部 Agent。当前为 2.0 开发分支，使用独立的本地目录、URL Scheme、备份格式和云端配置，不读取旧版或 TickTick 的数据。
 
-**以专项推进，让 Agent 一起把事项整理清楚、拆解到可执行、持续更新进度。**
+[从 GitHub 恢复工程](docs/resuming-development.md) · [66 项产品需求](<Life · OS 需求确认稿.md>) · [REA 分析](docs/REA-TickTick.md) · [开发与验收记录](docs/personal-development.md) · [上一版说明](README.v1.md)
 
-[English](README.en.md) · [构建与 iCloud](docs/building.md) · [Agent 协作](docs/agent-workflow.md) · [CLI 接口](docs/cli.md) · [MIT](LICENSE)
+## 本机预览
 
-[隐私政策](docs/privacy.md) · [支持](docs/support.md) · [App Store 记录](docs/app-store.md) · [恢复开发](docs/resuming-development.md)
-
-**维护状态（2026-11-08）：暂停主动开发。** 源码继续以 MIT 许可证开放；后续是否恢复开发与发行另行决定。
-
-Life · OS 是面向 macOS 和 iOS 的原生个人执行管理 App。它把长期关注的方向、阶段性专项和具体行动连接起来：先确定正在推进什么，再决定下一步做什么，日期按需安排。
-
-```text
-方向：拓展学习
-└── 专项：学习一门新语言
-    └── 任务：完成第一次主题表达
-        ├── 收集表达素材
-        ├── 写出初稿
-        │   ├── 整理核心观点
-        │   └── 补充例子
-        └── 录制并回看
-```
-
-## 为什么做它
-
-事项往往属于某个长期方向，真正推进的单位则是一个个专项。Life · OS 保留这层关系，让任务和任意深度的子任务围绕同一个目标展开。日历是辅助视图，日期不是收集任务的前提。
-
-人和 Agent 使用同一套任务结构。人可以在 App 里阅读、编辑和安排事项；本地 Agent 可以通过 CLI 查询现状、整理归属、拆分步骤、更新进度。所有写入经过 App 的规则检查，并进入同一份操作历史和 iCloud 同步流程。
-
-## 已有能力
-
-- **方向 → 专项 → 任务 → 多层子任务**，支持展开、折叠、同级拖动排序和整棵任务树移动。
-- 任务备注支持富文本与全屏查看，配合进度、状态、标签、优先级和可选日期。
-- 今天、未来 7 天、本月、本季度待办视图，按专项分组；首页仍从各个方向开始。
-- 本地 CLI 和 JSON 请求接口，支持分类、批量变更、模板、版本冲突检查、幂等重试和历史撤回。
-- 配置自己的 Apple 开发者账号后，通过 CloudKit 私有数据库同步 Mac 与 iPhone；设备保留离线副本。
-- 任务模板、搜索与筛选、看板、辅助日历、笔记、归档和回收站。
-- Mac 快速添加与菜单栏、iOS 分享扩展、Apple 快捷指令。
-- 黑白界面、可关闭的轻柔纸纹；普通任务选中不增加填充色。
-
-没有内置模型，也不要求模型 API Key。你可以连接能运行本地命令的 Agent。Agent 的理解和规划来自你选择的工具；App 本身不做自然语言识别。当前不包含提醒、习惯打卡、番茄钟、倒数日、四象限或固定复盘模块。
-
-## 快速开始：本机预览
-
-需要 macOS 和完整 Xcode（包含 Swift 6 工具链；Xcode 16 或更新版本）。如果装有多套 Xcode，请先让 `xcode-select` 或 `DEVELOPER_DIR` 指向要使用的版本。
+使用带 macOS 和 iOS SDK 的 Xcode。本次使用 Xcode 27.3，最低部署版本为 macOS 14 和 iOS 17。
 
 ```sh
-git clone https://github.com/Alex-cloud0413/lifeos-app.git
-cd lifeos-app
+zsh scripts/build-personal.sh
+open build/mac/Build/Products/Preview/Dayline.app
+```
+
+iPhone 模拟器产物为 `build/ios/Build/Products/Preview-iphonesimulator/Dayline.app`。Preview 默认空白，CloudKit 与共享容器关闭。Mac 数据保存在本机 Application Support 下的 LifeOS-Personal 目录。不要把预览数据作为正式待办的唯一副本。
+
+## 本地 Agent
+
+在 Mac「设置 → 本地 Agent」启用连接后，CLI 可在当前登录用户下访问全部清单、任务及附件。命令通过本地 Unix socket 提交给 App，未开放网络端口。运行 `build/lifeos help` 查看命令。下列命令只读。
+
+```sh
+build/lifeos status
+build/lifeos lists
+build/lifeos tasks --view today
+build/lifeos history --limit 10
+```
+
+App 退出后，CLI 尝试通过 Launch Services 在后台唤起。自定义签名包设置 `LIFEOS_BUNDLE_ID` 与 `LIFEOS_URL_SCHEME`，也可用 `LIFEOS_APP_PATH` 指定包路径。显式指定 socket 时仅访问指定路径。
+
+批量创建使用 `add-many`，标准输入是任务字段组成的 JSON 数组。通过 `rpc` 发送 task.batch、task.reschedule、task.reorder 或 task.move。按一次写入返回的 eventID 执行 undo，更新已有任务时传入 revision。写入成功仅表示当前设备已保存。图片通过 attach 追加，image 按从 1 开始的序号导出到新文件。
+
+## 云端开发
+
+复制 Config/Local.xcconfig.example 为 Config/Local.xcconfig，填写独立的 Team、Bundle ID、App Group、CloudKit 容器和 URL Scheme。两个主 App 使用同一个新的 CloudKit 私有容器及相同环境。两个分享扩展和 iPhone 小组件需配置共享 App Group。不要沿用旧版 Life · OS 的正式容器。
+
+使用 Dayline-Mac 和 Dayline-iOS 的 Debug 配置开发。SwiftData 与 CloudKit 同步完整任务历史。前台另用私有库里一条可覆盖的 LifeOSRecent 记录传递近期变更，收到推送或回到前台会主动检查。详见[前台同步](docs/foreground-sync.md)与[带图任务实测](docs/image-sync.md)。原图写入私有库 LifeOSImage 记录的 original 字段，缩略图为 preview。前台可先收到随任务携带的小预览，正式缩略图和原图独立传输。请用双端读回与原图核对确认同步。当前签名开发版的[真机结果](docs/personal-development.md)覆盖在线双向同步和 Agent 读写。
+
+Mac 主应用和分享扩展均须在签名描述文件中取得同一共享组授权。修改组标识后保留 macOS 的 `REGISTER_APP_GROUPS = YES`，重新签名并用 `zsh scripts/verify-mac-share.sh "/Applications/Life · OS.app"` 验证安装包。
+
+## 回归检查
+
+```sh
 swift test
-zsh scripts/build.sh preview
-open build/PreviewDerivedData/Build/Products/Preview/Dayline.app
+zsh scripts/verify-inline-images.sh
+zsh scripts/verify-mac-share.sh
+zsh scripts/verify-calendar-widget.sh build/ios/Build/Products/Preview-iphonesimulator/Dayline.app
+python3 scripts/check-personal.py
 ```
 
-Preview 使用独立的本机任务库，不连接 iCloud，也不需要作者的开发者账号。默认不会预填示例任务。界面目前以中文为主。
+最后一项启动隔离的 Mac 预览进程，在临时任务库上通过真实 CLI 运行。其他旧版脚本及早期商店记录只用于追溯 1.0。
 
-需要跨设备同步时，按 [构建说明](docs/building.md) 设置自己的 Bundle ID、CloudKit 容器和 App Group。**下载源码不等于获得可在任意设备安装的签名安装包。** 当前公开的是开发版本源码；Mac、iPhone 签名与分发需要自行配置。
-
-## 与 Agent 一起推进
-
-打开 Mac App，在「设置 → 本地 Agent」启用连接，然后使用构建得到的 `build/lifeos`：
-
-```sh
-./build/lifeos directions
-./build/lifeos projects --direction DIRECTION_ID
-./build/lifeos tasks --project PROJECT_ID
-./build/lifeos add "收集表达素材" --parent TASK_ID
-./build/lifeos update TASK_ID --progress 40 --notes "已完成素材整理；下一步写初稿。"
-```
-
-上面的 ID 需替换成查询结果中的完整 ID。自定义签名版本的 CLI 需设置 `LIFEOS_BUNDLE_ID`，或通过 `--socket` 指定连接位置，详见 [Agent 协作示例](docs/agent-workflow.md)。Agent 可以帮助推进事项，但不会自动获得发布文章、发送消息或访问其他账号的权限。
-
-## 项目结构
-
-| 路径 | 内容 |
-| --- | --- |
-| `App/` | SwiftUI 界面、持久化、CloudKit 状态与 Mac Agent 服务 |
-| `Sources/DaylineCore/` | 任务结构、事件投影、命令、排期和本地通信 |
-| `Sources/DaylineCLI/` | `lifeos` 命令行入口 |
-| `Share/` | iOS 分享扩展 |
-| `Design/` | 黑白主题和纸纹资源 |
-| `Config/` | 通用构建配置及个人配置模板 |
-| `Tests/` | 核心规则回归测试 |
-
-工程、模块和部分内部类型仍使用早期名称 `Dayline`，产品名称是 Life · OS。Swift Package 没有第三方依赖。功能与数据实现说明见 [架构](docs/architecture.md)；验证范围见 [验证说明](docs/verification.md)。
-
-## 修改与贡献
-
-欢迎 Fork 后按自己的工作方式修改，也欢迎通过 Issue 讨论或提交 Pull Request。请阅读 [贡献指南](CONTRIBUTING.md) 与 [安全及数据边界](SECURITY.md)。不要在 Issue、截图或提交中包含个人任务、设备签名或账号凭据。
-
-本项目采用 [MIT License](LICENSE)。图标来自仓库内的原生绘图脚本，纸纹的生成来源见 [资源说明](docs/assets.md)。
+还可用 `python3 scripts/check-personal.py --simulator <UDID>` 复测跨端备份。指定一台已启动且名为 `Life OS Preview` 的专用 iPhone 模拟器。脚本安装默认标识的预览包，使用临时目录恢复 Mac 的合成任务与两张原图，重新导出并逐项比对，结束时退出测试进程。

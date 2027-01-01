@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="25 25 206 206">
+  <g fill="none" stroke-linecap="butt" stroke-linejoin="round" stroke-width="15.8">
+    <!-- Adjacent arcs extend two degrees under the following color to prevent seams. -->
+    <path stroke="#EA4335" d="M128.25 65.4A62.85 62.85 0 0 0 72.75674 98.74371"/>
+    <path stroke="#FBBC05" d="M73.82030 96.825A62.85 62.85 0 0 0 72.25024 156.78330"/>
+    <path stroke="#34A853" d="M71.28856 154.81156A62.85 62.85 0 0 0 174.21558 171.11360"/>
+    <path stroke="#4285F4" d="M172.69166 172.69166A62.85 62.85 0 0 0 191.1 128.25"/>
+    <path stroke="#4285F4" stroke-width="18.8" d="M101.65 118.65 129.15 141.45 179.45 78.8"/>
+  </g>
+</svg>

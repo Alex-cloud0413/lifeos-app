@@ -16,18 +16,22 @@ public struct SharedCapture: Codable, Sendable {
     public var id: String
     public var title: String
     public var notes: String
-    public init(id: String = UUID().uuidString, title: String, notes: String) { self.id = id; self.title = title; self.notes = notes }
+    public var targetID: String?
+    public init(id: String = UUID().uuidString, title: String, notes: String, targetID: String? = nil) {
+        self.id = id; self.title = title; self.notes = notes; self.targetID = targetID
+    }
 }
 public enum SharedInbox {
     public static var group: String { AppConfiguration.appGroup }
     public static func directory() throws -> URL {
         guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { throw CommandError("shared_container", "共享收集箱暂不可用，请先打开一次 Life · OS。") }
-        let url = container.appendingPathComponent("Captures", isDirectory: true)
+        let environment = AppConfiguration.cloudEnvironment == "Production" ? "Production" : "Development"
+        let url = container.appendingPathComponent("PersonalCaptures-" + environment, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
     public static func save(_ capture: SharedCapture) throws {
-        guard !capture.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, capture.title.utf8.count < 100_000, capture.notes.utf8.count < 100_000 else { throw CommandError("invalid_capture", "内容为空或过长。") }
+        guard UUID(uuidString: capture.id) != nil, !capture.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, capture.title.utf8.count < 100_000, capture.notes.utf8.count < 100_000 else { throw CommandError("invalid_capture", "内容为空或过长。") }
         let url = try directory().appendingPathComponent(capture.id + ".json")
         try JSONEncoder().encode(capture).write(to: url, options: .atomic)
     }

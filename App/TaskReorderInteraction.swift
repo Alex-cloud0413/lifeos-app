@@ -130,7 +130,7 @@ private struct TaskMoveDropDelegate: DropDelegate {
               let provider = info.itemProviders(for: [UTType.text]).first else { placement = nil; return false }
         let orderedIDs = rows.filter { TaskReordering.peers(source, $0) }.map(\.id)
         placement = nil
-        provider.loadObject(ofClass: String.self) { value, _ in
+        _ = provider.loadObject(ofClass: String.self) { value, _ in
             guard value == sourceID else { return }
             Task { @MainActor in
                 var fields: [String: Value] = ["targetID": .string(target.id), "placement": .string(side.rawValue), "orderedIDs": .strings(orderedIDs)]
@@ -148,33 +148,4 @@ extension VerticalAlignment {
         static func defaultValue(in dimensions: ViewDimensions) -> CGFloat { dimensions[VerticalAlignment.center] }
     }
     static let taskTitleCenter = VerticalAlignment(TaskTitleCenter.self)
-}
-
-// List owns its platform drop interaction; its insertion callback preserves native
-// scrolling and swipe actions while the row delegate handles detail-page children.
-@MainActor enum TaskListInsertion {
-    static func move(offsets: IndexSet, index: Int, rows: [Record], viewID: String, store: DaylineStore) {
-        guard offsets.count == 1, let offset = offsets.first, rows.indices.contains(offset),
-              let source = store.projection.records[rows[offset].id],
-              let (target, side) = TaskReordering.insertion(for: source, at: index, rows: rows, records: store.projection.records) else { return }
-        store.perform("task.move", id: source.id, fields: ["targetID": .string(target.id), "placement": .string(side.rawValue),
-            "orderedIDs": .strings(rows.filter { TaskReordering.peers(source, $0) }.map(\.id)), "viewID": .string(viewID)])
-    }
-
-    static func perform(index: Int, providers: [NSItemProvider], rows: [Record],
-                        session: TaskDragSession, viewID: String, store: DaylineStore) {
-        guard let sourceID = session.sourceID, let source = store.projection.records[sourceID],
-              !store.projection.isHidden(source), let provider = providers.first,
-              !rows.isEmpty else { return }
-        guard let (target, side) = TaskReordering.insertion(for: source, at: index, rows: rows, records: store.projection.records) else { return }
-        let orderedIDs = rows.filter { TaskReordering.peers(source, $0) }.map(\.id)
-        provider.loadObject(ofClass: String.self) { value, _ in
-            guard value == sourceID else { return }
-            Task { @MainActor in
-                store.perform("task.move", id: sourceID, fields: ["targetID": .string(target.id),
-                    "placement": .string(side.rawValue), "orderedIDs": .strings(orderedIDs), "viewID": .string(viewID)])
-                session.sourceID = nil
-            }
-        }
-    }
 }

@@ -24,10 +24,8 @@
 		<dict>
 			<key>NSExtensionActivationRule</key>
 			<dict>
-				<key>NSExtensionActivationSupportsText</key>
-				<true/>
-				<key>NSExtensionActivationSupportsWebURLWithMaxCount</key>
-				<integer>1</integer>
+				<key>NSExtensionActivationSupportsImageWithMaxCount</key>
+				<integer>100</integer>
 			</dict>
 		</dict>
 		<key>NSExtensionPointIdentifier</key>
@@ -35,6 +33,8 @@
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).ShareViewController</string>
 	</dict>
+	<key>LifeOSCloudEnvironment</key>
+	<string>$(LIFEOS_CLOUD_ENVIRONMENT)</string>
 	<key>LifeOSCloudContainer</key>
 	<string>$(LIFEOS_CLOUD_CONTAINER)</string>
 	<key>LifeOSAppGroup</key>

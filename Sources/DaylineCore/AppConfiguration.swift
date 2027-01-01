@@ -11,13 +11,13 @@ public enum AppConfiguration {
         return environment == "Production" ? "Cloud-Production.store" : "Cloud.store"
     }
     public static var cloudContainer: String {
-        resolved(Bundle.main.infoDictionary?["LifeOSCloudContainer"], fallback: "iCloud.com.example.LifeOS")
+        resolved(Bundle.main.infoDictionary?["LifeOSCloudContainer"], fallback: "iCloud.com.example.LifeOS.Personal")
     }
     public static var appGroup: String {
-        resolved(Bundle.main.infoDictionary?["LifeOSAppGroup"], fallback: "group.com.example.LifeOS")
+        resolved(Bundle.main.infoDictionary?["LifeOSAppGroup"], fallback: "group.com.example.LifeOS.Personal")
     }
     public static var urlScheme: String {
-        resolved(ProcessInfo.processInfo.environment["LIFEOS_URL_SCHEME"] ?? Bundle.main.infoDictionary?["LifeOSURLScheme"], fallback: "lifeos")
+        resolved(ProcessInfo.processInfo.environment["LIFEOS_URL_SCHEME"] ?? Bundle.main.infoDictionary?["LifeOSURLScheme"], fallback: "lifeos-personal")
     }
     static func resolved(_ value: Any?, fallback: String) -> String {
         guard let value = value as? String else { return fallback }

@@ -6,10 +6,18 @@ final class AgentServer {
     private var listener: Int32 = -1
     private var socketPath = ""
     private let queue = DispatchQueue(label: "dayline.agent.accept")
-    func start(handler: @escaping @MainActor @Sendable (AgentRequest) -> AgentResponse) throws {
+    func start(handler: @escaping @MainActor @Sendable (AgentRequest) async -> AgentResponse) throws {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let sandboxed = ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
-        let directory = base.appendingPathComponent(sandboxed ? "DL" : "LifeOS", isDirectory: true)
+        // Keep the full container path within sockaddr_un.sun_path, even with a custom bundle ID.
+        var directory = sandboxed
+            ? base.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(".lifeos", isDirectory: true)
+            : base.appendingPathComponent("LifeOS-Personal", isDirectory: true)
+        #if DAYLINE_LOCAL
+        if let path = ProcessInfo.processInfo.environment["LIFEOS_PREVIEW_DATA_DIR"], !path.isEmpty {
+            directory = URL(fileURLWithPath: path).appendingPathComponent("Agent", isDirectory: true)
+        }
+        #endif
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let path = directory.appendingPathComponent("cli.sock").path
         var st = stat()
@@ -46,7 +54,7 @@ final class AgentServer {
                     let request = try JSONDecoder().decode(AgentRequest.self, from: data)
                     let done = DispatchSemaphore(value: 0)
                     Task { @MainActor in
-                        let response = handler(request)
+                        let response = await handler(request)
                         do { try LocalTransport.writeLine(JSONEncoder().encode(response), to: client) } catch { }
                         close(client); done.signal()
                     }

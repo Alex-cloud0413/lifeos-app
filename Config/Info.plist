@@ -37,6 +37,8 @@
 	<string>$(LIFEOS_CLOUD_ENVIRONMENT)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>拍摄照片并插入当前任务的正文。</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>

@@ -1,51 +1,57 @@
 import SwiftUI
 
 extension Color {
-    static let ink = Color(white: 0.08)
-    static let paper = Color.white
-    static let paperInset = Color(white: 0.965)
+    static let ink = Color.primary
+    #if os(macOS)
+    static let paper = Color(nsColor: .textBackgroundColor)
+    static let paperInset = Color(nsColor: .windowBackgroundColor)
+    #else
+    static let paper = Color(uiColor: .systemBackground)
+    static let paperInset = Color(uiColor: .secondarySystemBackground)
+    #endif
 }
 
-/// One static, decorative texture. No timers, procedural noise, or hit testing.
 struct PaperSurface: View {
-    @AppStorage("paperTextureEnabled") private var texture = true
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    var body: some View {
-        Color.paper.overlay {
-            if texture && contrast != .increased && !reduceTransparency {
-                GeometryReader { geometry in
-                    Image("PaperTexture").resizable().scaledToFill().saturation(0)
-                        .frame(width: geometry.size.width, height: geometry.size.height).clipped().opacity(0.46)
-                }
-            }
-        }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+    var body: some View { Color.paper.ignoresSafeArea().allowsHitTesting(false) }
+}
+
+private struct PersonalTheme: ViewModifier {
+    @AppStorage("appearance") private var appearance = "auto"
+    func body(content: Content) -> some View {
+        content.tint(Color("AccentColor"))
+            .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
+            .environment(\.locale, Locale(identifier: "zh_CN"))
     }
 }
 
 struct DaylineMark: View {
     var body: some View {
         Canvas { context, size in
-            // Draw both strokes in one centered coordinate system. Padding a Circle
-            // beside an absolute Path gave the ring and check different size proposals.
-            let scale = min(size.width, size.height) / 480
+            let scale = min(size.width, size.height) / 150
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-                // Match make_icon.swift's mark, including its upward-positive Y axis.
-                CGPoint(x: center.x + (x - 512) * scale,
-                        y: center.y + (512 - y) * scale)
+                CGPoint(x: center.x + (x - 128.25) * scale,
+                        y: center.y + (y - 128.25) * scale)
             }
             var ring = Path()
-            ring.addArc(center: center, radius: 215 * scale,
-                        startAngle: .degrees(-17), endAngle: .degrees(284), clockwise: false)
-            context.stroke(ring, with: .color(.ink),
-                           style: StrokeStyle(lineWidth: 22 * scale, lineCap: .round))
+            ring.addArc(center: center, radius: 62.85 * scale,
+                        startAngle: .zero, endAngle: .degrees(270), clockwise: false)
+            var clipped = context
+            clipped.clip(to: ring.strokedPath(.init(lineWidth: 15.8 * scale, lineCap: .butt)))
+            clipped.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.lifeRed))
+            for (angle, color): (Double, Color) in [(210, .lifeYellow), (155, .lifeGreen), (45, .ocean)] {
+                var wedge = Path()
+                wedge.move(to: center)
+                wedge.addArc(center: center, radius: 80 * scale, startAngle: .degrees(-5),
+                             endAngle: .degrees(angle), clockwise: false)
+                clipped.fill(wedge, with: .color(color))
+            }
             var check = Path()
-            check.move(to: point(419, 518))
-            check.addLine(to: point(496, 438))
-            check.addLine(to: point(664, 625))
-            context.stroke(check, with: .color(.ink),
-                           style: StrokeStyle(lineWidth: 37 * scale, lineCap: .round, lineJoin: .round))
+            check.move(to: point(101.65, 118.65))
+            check.addLine(to: point(129.15, 141.45))
+            check.addLine(to: point(179.45, 78.8))
+            context.stroke(check, with: .color(.ocean),
+                           style: StrokeStyle(lineWidth: 18.8 * scale, lineCap: .butt, lineJoin: .round))
         }.aspectRatio(1, contentMode: .fit).accessibilityHidden(true)
     }
 }
@@ -72,7 +78,7 @@ extension ButtonStyle where Self == InkButtonStyle { static var ink: InkButtonSt
 extension View {
     func paperSurface() -> some View { scrollContentBackground(.hidden).background { PaperSurface() } }
     func daylineTheme() -> some View {
-        tint(Color.ink).accentColor(Color.ink).preferredColorScheme(.light).environment(\.colorScheme, .light)
+        modifier(PersonalTheme())
     }
     func iconTarget() -> some View {
         #if os(iOS)

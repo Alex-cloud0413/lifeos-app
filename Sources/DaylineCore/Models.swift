@@ -141,6 +141,10 @@ public struct Projection: Sendable {
                 fieldRevisions[r.id] = ["purged": event.id]
                 continue
             }
+            // Two devices can independently seed the same recurrence. A late seed
+            // must not overwrite an edit or completion already made on that successor.
+            if change.fields["seriesSeed"]?.flag == true && !r.title.isEmpty { continue }
+            r.retainConflictingBody(for: change.fields)
             r.fields.merge(change.fields) { _, new in new }; r.revision = event.id
             records[r.id] = r
             for key in change.fields.keys { fieldRevisions[r.id, default: [:]][key] = event.id }
@@ -151,7 +155,7 @@ public struct Projection: Sendable {
         if a.actor != b.actor { return a.actor < b.actor }
         return a.id < b.id
     }
-    public var tasks: [Record] { records.values.filter { $0.kind == "task" && !$0.title.isEmpty }.sorted { a, b in
+    public var tasks: [Record] { records.values.filter { $0.kind == "task" && !$0.title.isEmpty && !$0.skipped }.sorted { a, b in
         if a.priority != b.priority { return a.priority > b.priority }
         if a.due != b.due { return (a.due ?? .distantFuture) < (b.due ?? .distantFuture) }
         return a.id < b.id
@@ -172,7 +176,7 @@ public struct Projection: Sendable {
         return false
     }
     public var trashRecords: [Record] {
-        records.values.filter { !isPurged($0) && ($0.trashed || ($0.kind == "task" && isHidden($0))) }.sorted { $0.id < $1.id }
+        trashRecords(at: Date())
     }
     public func visibleHistory(_ events: [ChangeEvent]) -> [ChangeEvent] {
         events.compactMap { event in
@@ -183,12 +187,12 @@ public struct Projection: Sendable {
     }
     public func isHidden(_ task: Record) -> Bool {
         if isPurged(task) { return true }
-        if task.trashed { return true }
+        if task.trashed || task.skipped { return true }
         var current = task.parentID; var seen: Set<String> = [task.id]
         while let id = current {
             guard seen.insert(id).inserted else { return true }
             guard let parent = records[id] else { return false }
-            if parent.trashed { return true }
+            if parent.trashed || (parent.skipped && !task.completed) { return true }
             current = parent.parentID
         }
         return false
@@ -202,7 +206,10 @@ public struct Projection: Sendable {
             if let direction = filter.directionID, records[task.listID]?.directionID != direction { return false }
             guard filter.matchesConditions(task) else { return false }
             let hidden = isHidden(task)
-            if filter.view == "trash" { return hidden && filter.matchesText(task) }
+            if filter.view == "trash" {
+                return hidden && (task.trashed || TaskOutline.ancestors(of: task, records: records).contains(where: \.trashed))
+                    && !trashExpired(task, now: now, calendar: calendar) && filter.matchesText(task)
+            }
             guard !hidden else { return false }
             if filter.view == "completed" { return !task.isNote && task.completed && filter.matchesText(task) }
             if filter.view == "notes" { guard task.isNote else { return false } }
@@ -277,6 +284,6 @@ public struct TaskFilter: Codable, Sendable {
         return checks.isEmpty || (matchAny ? checks.contains(true) : checks.allSatisfy { $0 })
     }
     func matchesText(_ r: Record) -> Bool {
-        search.isEmpty || ([r.title, r.notes] + r.tags).joined(separator: " ").localizedCaseInsensitiveContains(search)
+        search.isEmpty || ([r.title, r.notes] + r.checklist + r.tags).joined(separator: " ").localizedCaseInsensitiveContains(search)
     }
 }

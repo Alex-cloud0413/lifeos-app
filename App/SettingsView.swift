@@ -10,7 +10,14 @@ struct ArchiveDocument: FileDocument {
 }
 
 struct SettingsView: View {
-    @AppStorage("paperTextureEnabled") private var paperTexture = true
+    @AppStorage("appearance") private var appearance = "auto"
+    @AppStorage("taskFont") private var taskFont = 15.0
+    @AppStorage("compact") private var compact = false
+    @AppStorage("hide.today") private var hideToday = false
+    @AppStorage("hide.all") private var hideAll = false
+    @AppStorage("hide.completed") private var hideDone = false
+    @AppStorage("hide.inbox") private var hideInbox = false
+    @State private var preparing = false
     @Environment(DaylineStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var exporting = false
@@ -19,11 +26,51 @@ struct SettingsView: View {
     @State private var confirmingAgent = false
     @State private var document = ArchiveDocument()
     @State private var message: String?
+    private var shareIssue: String? {
+        #if os(macOS)
+        store.sharedInboxIssue ?? store.shareIndexIssue
+        #else
+        store.sharedInboxIssue
+        #endif
+    }
+    private func visible(_ hidden: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { !hidden.wrappedValue }, set: { hidden.wrappedValue = !$0 })
+    }
     var body: some View {
         NavigationStack {
             Form {
+                Section("外观") {
+                    Picker("模式", selection: $appearance) {
+                        Text("跟随系统").tag("auto"); Text("浅色").tag("light"); Text("深色").tag("dark")
+                    }
+                    Toggle("紧凑列表", isOn: $compact)
+                    Stepper("任务字号 · \(Int(taskFont))", value: $taskFont, in: 12...24, step: 1)
+                }
+                Section("显示智能清单") {
+                    Toggle("今天", isOn: visible($hideToday))
+                    Toggle("收集箱", isOn: visible($hideInbox))
+                    Toggle("全部任务", isOn: visible($hideAll))
+                    Toggle("已完成", isOn: visible($hideDone))
+                }
+                Section {
+                    NavigationLink("最近删除 · 30 天") { RecentlyDeleted().environment(store) }
+                    NavigationLink("修改历史与撤销") { HistoryView().environment(store).navigationTitle("修改历史") }
+                }
+                if let shareIssue {
+                    Section("图片分享") {
+                        Text(shareIssue)
+                        Button("重试") {
+                            #if os(macOS)
+                            MacImageInbox.shared.start(store: store)
+                            #else
+                            store.consumeSharedInbox()
+                            #endif
+                        }
+                    }
+                }
                 Section("iCloud 与数据") {
                     Label(store.syncStatus, systemImage: store.cloudAvailable ? "icloud" : "icloud.slash")
+                    if store.pendingImages > 0 { LabeledContent("待上传原图", value: "\(store.pendingImages) 张") }
                     if let date = store.lastImport { LabeledContent("最近下载", value: Labels.date(date, allDay: false)) }
                     if let date = store.lastExport { LabeledContent("最近上传", value: Labels.date(date, allDay: false)) }
                     if store.cloudEnabled {
@@ -31,31 +78,34 @@ struct SettingsView: View {
                     } else {
                         Text("这是本机预览版本，当前任务只在这台设备上保存。iCloud 版本使用独立任务库，可通过下方备份导入。").font(.caption).foregroundStyle(Color.ink)
                     }
-                    Button("检查 iCloud 状态") { Task { await store.refreshCloudStatus() } }
+                    Button("检查 iCloud 状态") {
+                        store.requestCloudChanges()
+                        Task { await store.refreshCloudStatus() }
+                    }
                 }
                 #if os(macOS)
                 Section("快速添加") { Text(QuickCaptureController.shared.status); Button("打开快速添加") { QuickCaptureController.shared.show() } }
                 Section("本地 Agent") {
                     Text(store.agentStatus)
                     HStack { Button("启用连接") { confirmingAgent = true }; Button("关闭连接") { store.stopAgent() } }
-                    Text("本地 Agent 可读取和修改全部 Life · OS 任务。连接仅供这台 Mac 的当前用户使用；App 需保持运行，关闭窗口后仍可通过菜单栏使用。").font(.caption).foregroundStyle(.secondary)
+                    Text("本地 Agent 可读取和修改全部 Life · OS 任务。连接仅供这台 Mac 的当前用户使用。再次使用 CLI 时可自动唤起 App。").font(.caption).foregroundStyle(.secondary)
                     Text("你选择的 Agent 可能把读取的内容发送给它的 AI 服务。仅在信任该工具时启用连接。").font(.caption).foregroundStyle(.secondary)
-                    Text("lifeos directions\nlifeos add \"写周报\"").font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    Text("lifeos-personal status\nlifeos-personal tasks --view today").font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                 }
                 #endif
                 Section("备份与恢复") {
                     LabeledContent("任务数", value: "\(store.projection.tasks.count)")
                     LabeledContent("操作记录", value: "\(store.projection.eventIDs.count)")
-                    Button("导出完整备份…") {
-                        do { document = ArchiveDocument(data: try store.exportArchive()); exporting = true }
-                        catch { message = error.localizedDescription }
-                    }
+                    Button(preparing ? "正在准备原图…" : "导出完整备份…") {
+                        preparing = true
+                        Task {
+                            defer { preparing = false }
+                            do { document = ArchiveDocument(data: try await store.exportArchive()); exporting = true }
+                            catch { message = error.localizedDescription }
+                        }
+                    }.disabled(preparing)
                     Button("合并导入备份…") { importing = true }
-                    Text("备份包含方向、专项、任务、筛选与完整操作记录，可能包含已删除内容。导入会合并并去重，不会清空现有资料。可以将备份保存在 iCloud 云盘。").font(.caption).foregroundStyle(.secondary)
-                }
-                Section("外观") {
-                    Toggle("轻柔纸纹", isOn: $paperTexture)
-                    Text("开启增加对比度或减少透明度时，自动使用纯白背景。").font(.caption).foregroundStyle(.secondary)
+                    Text("备份包含清单、任务、原图和完整操作记录，可能包含已删除内容。导入会合并并去重，不会清空现有资料。可以将备份保存在 iCloud 云盘。").font(.caption).foregroundStyle(.secondary)
                 }
                 Section {
                     Button("隐私与数据") { showingPrivacy = true }
@@ -83,5 +133,23 @@ struct SettingsView: View {
                 }
                 #endif
         }.frame(idealWidth: 560, idealHeight: 680)
+    }
+}
+
+private struct RecentlyDeleted: View {
+    @Environment(DaylineStore.self) private var store
+    var body: some View {
+        let items = store.projection.trashRecords.filter { $0.trashed && ($0.kind == "task" || $0.kind == "list") }
+        List(items) { item in
+            HStack {
+                Text(item.title)
+                Spacer()
+                Button("恢复") {
+                    if item.kind == "list" { store.perform("list.update", id: item.id, fields: ["trashed":.flag(false)]) }
+                    else { store.perform("task.restore", id: item.id) }
+                }.buttonStyle(.bordered)
+            }
+        }.overlay { if items.isEmpty { ContentUnavailableView("最近没有删除记录", systemImage: "trash") } }
+        .navigationTitle("最近删除")
     }
 }

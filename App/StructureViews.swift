@@ -1,118 +1,106 @@
 import SwiftUI
 
-struct ProjectDraft: Identifiable {
-    let id = UUID()
-    let directionID: String?
+struct ListDraft: Identifiable {
+    var id = UUID()
+    var record: Record?
 }
 
-struct DirectionProjectsView: View {
+struct ListComposer: View {
     @Environment(DaylineStore.self) private var store
-    let directionID: String
-    let newProject: (String?) -> Void
-    let editDirection: (Record) -> Void
-    let openProject: (Record) -> Void
+    @Environment(\.dismiss) private var dismiss
+    let draft: ListDraft
+    let onSave: (String) -> Void
+    @State private var name = ""
+    @State private var color = "blue"
+    @FocusState private var focused: Bool
+
     var body: some View {
-        ScrollView {
-            if let direction = store.projection.records[directionID] {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack {
-                        if !direction.notes.isEmpty { Text(direction.notes).foregroundStyle(.secondary) }
-                        Spacer()
-                        Menu {
-                            Button("编辑方向") { editDirection(direction) }
-                            Button("新建专项") { newProject(direction.id) }
-                        } label: { Image(systemName: "ellipsis").iconTarget() }
-                            .accessibilityLabel("\(direction.title)的操作")
-                    }
-                    ForEach(Structure.projects(in: direction.id, projection: store.projection)) { projectCard($0) }
-                    Button { newProject(direction.id) } label: { Label("新建专项", systemImage: "plus") }.buttonStyle(.ink)
-                }.padding(24).frame(maxWidth: 900, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 20) {
+            Text(draft.record == nil ? "新建清单" : "编辑清单").font(.title3.bold())
+            TextField("清单名称", text: $name).textFieldStyle(.roundedBorder).focused($focused).onSubmit(save)
+            HStack(spacing: 16) {
+                ForEach(["blue", "red", "orange", "green", "teal", "purple"], id: \.self) { key in
+                    Button { color = key } label: {
+                        Circle().fill(Color.dayline(key)).frame(width: 27, height: 27)
+                            .overlay { if color == key { Image(systemName: "checkmark").foregroundStyle(key == "blue" ? Color.onOcean : .white) } }
+                    }.buttonStyle(.plain).accessibilityLabel(key)
+                }
             }
-        }.paperSurface()
+            HStack {
+                Spacer()
+                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("保存", action: save).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            }
+        }.padding(24).frame(idealWidth: 370)
+        .presentationDetents([.height(270)])
+        .onAppear { name = draft.record?.title ?? ""; color = draft.record?.color ?? "blue"; focused = true }
     }
-    private func projectCard(_ project: Record) -> some View {
-        let tasks = store.projection.query(TaskFilter(listID: project.id)).filter { $0.parentID == nil }
-        return Button { openProject(project) } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "square.stack").padding(.top, 3)
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(project.title).font(.headline)
-                    ForEach(tasks.prefix(3)) { task in Text(task.title).font(.subheadline).lineLimit(1).foregroundStyle(.secondary) }
-                }
-                Spacer(); Image(systemName: "chevron.right").font(.caption).padding(.top, 4)
-            }.padding(16).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(.ink).background(Color.paperInset, in: RoundedRectangle(cornerRadius: 10))
-    }
-}
-
-struct DirectionEditor: View {
-    @Environment(DaylineStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let existing: Record?
-    @State private var title: String
-    @State private var notes: String
-    init(existing: Record? = nil) {
-        self.existing = existing; _title = State(initialValue: existing?.title ?? ""); _notes = State(initialValue: existing?.notes ?? "")
-    }
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("方向名称", text: $title)
-                Section("这个方向对你意味着什么（可选）") { TextEditor(text: $notes).frame(minHeight: 100) }
-                if let existing, !store.projection.lists.contains(where: { $0.directionID == existing.id }) {
-                    Button("删除空方向") { if store.perform("direction.update", id: existing.id, fields: ["trashed": .flag(true)]) != nil { dismiss() } }
-                }
-            }.formStyle(.grouped).paperSurface().navigationTitle(existing == nil ? "新建方向" : "编辑方向")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("保存") {
-                            if store.perform(existing == nil ? "direction.add" : "direction.update", id: existing?.id, fields: ["title": .string(title.trimmingCharacters(in: .whitespacesAndNewlines)), "notes": .string(notes)]) != nil { dismiss() }
-                        }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-        }.frame(idealWidth: 470, idealHeight: 380)
+    private func save() {
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, let id = store.perform(draft.record == nil ? "list.add" : "list.update", id: draft.record?.id,
+            fields: ["title":.string(title),"color":.string(color)])?.records.first?.id else { return }
+        dismiss(); onSave(id)
     }
 }
 
-struct NewListView: View {
+struct CaptureSheet: View {
     @Environment(DaylineStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    let existing: Record?
-    @State private var title: String
-    @State private var direction: String
-    @State private var listType: String
-    @State private var sections: String
-    init(existing: Record? = nil, directionID: String? = nil) {
-        self.existing = existing; _title = State(initialValue: existing?.title ?? "")
-        _direction = State(initialValue: existing?.directionID ?? directionID ?? "")
-        _listType = State(initialValue: existing?["listType"].string ?? "task")
-        _sections = State(initialValue: existing?.sections.joined(separator: "\n") ?? "")
-    }
+    @State private var title = ""
+    @State private var destination = "inbox"
+    @State private var scheduled = false
+    @State private var when = Date()
+    @State private var allDay = true
+    @FocusState private var focus: Bool
+    let listID: String
+    let date: Date?
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("专项名称", text: $title)
-                Picker("所属方向", selection: $direction) {
-                    Text("选择方向").tag("")
-                    ForEach(store.projection.directions) { Text($0.title).tag($0.id) }
-                }
-                Picker("默认新增", selection: $listType) { Text("任务").tag("task"); Text("笔记").tag("note") }
-                Section("任务分组 / 看板分栏（可选，每行一组）") {
-                    TextEditor(text: $sections).frame(minHeight: 140)
-                    Text("用于专项内部的执行阶段；具体行动请创建任务和子任务。").font(.caption).foregroundStyle(.secondary)
-                }
-            }.formStyle(.grouped).paperSurface().navigationTitle(existing == nil ? "新建专项" : "编辑专项")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("保存") {
-                            let groups = sections.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-                            let fields: [String: Value] = ["title": .string(title), "directionID": .string(direction), "folder": .null, "listType": .string(listType), "sections": .strings(groups)]
-                            if store.perform(existing == nil ? "project.add" : "project.update", id: existing?.id, fields: fields) != nil { dismiss() }
-                        }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !store.projection.directions.contains(where: { $0.id == direction }))
-                    }
-                }
-        }.frame(idealWidth: 470, idealHeight: 520)
+        VStack(alignment: .leading, spacing: 18) {
+            TextField("添加任务", text: $title).focused($focus).font(.title3).textFieldStyle(.plain).onSubmit(add)
+            HStack {
+                Picker("清单", selection: $destination) {
+                    Text("收集箱").tag("inbox")
+                    ForEach(store.projection.lists.filter { !$0.archived }) { Text($0.title).tag($0.id) }
+                }.labelsHidden()
+                Spacer()
+                Toggle("日期", isOn: $scheduled).fixedSize()
+            }
+            if scheduled {
+                Toggle("全天", isOn: $allDay)
+                DatePicker("时间", selection: $when, displayedComponents: allDay ? [.date] : [.date,.hourAndMinute])
+            }
+            HStack {
+                Button("取消") { dismiss() }
+                Spacer()
+                Button("添加", action: add).buttonStyle(.borderedProminent).disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }.padding(22).frame(idealWidth: 420).presentationDetents([.medium])
+        .onAppear { destination = listID; scheduled = date != nil; when = date ?? Date(); focus = true }
+    }
+    private func add() {
+        var fields: [String: Value] = ["listID": .string(destination), "title": .string(title), "allDay": .flag(allDay)]
+        if scheduled { fields["due"] = .date(allDay ? Calendar.current.startOfDay(for: when) : when) }
+        if store.perform("task.add", fields: fields) != nil { dismiss() }
+    }
+}
+
+struct ChangeDateSheet: View {
+    @Environment(DaylineStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let ids: [String]
+    var onSave: () -> Void
+    @State private var day = Date()
+    var body: some View {
+        VStack(spacing: 12) {
+            DatePicker("改期", selection: $day, displayedComponents: .date).datePickerStyle(.graphical)
+            HStack {
+                Button("取消") { dismiss() }
+                Spacer()
+                Button("改为所选日期") {
+                    if store.perform("task.reschedule", fields: ["ids": .strings(ids), "day": .date(day)]) != nil { onSave(); dismiss() }
+                }.buttonStyle(.borderedProminent)
+            }
+        }.padding(20).frame(idealWidth: 365).presentationDetents([.medium,.large])
     }
 }

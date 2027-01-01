@@ -1,3 +1,5 @@
+> Archived 1.0 documentation. See the [personal edition](README.md) for the current development branch.
+
 # Life · OS
 
 **Maintenance status (2026-11-08): active development is paused.** The source remains available under MIT. See [resuming development](docs/resuming-development.md) to restore a checkout.

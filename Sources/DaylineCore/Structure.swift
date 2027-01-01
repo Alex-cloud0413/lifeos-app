@@ -67,10 +67,10 @@ public struct TaskOutline {
     private let children: [String: [Record]]
     private let matches: Set<String>
 
-    public init(matching tasks: [Record], records: [String: Record], sort: String) {
+    public init(matching tasks: [Record], records: [String: Record], sort: String, includeAncestors: Bool = true, viewID: String? = nil) {
         matches = Set(tasks.map(\.id))
         var included = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for task in tasks {
+        for task in tasks where includeAncestors {
             for ancestor in Self.ancestors(of: task, records: records) { included[ancestor.id] = ancestor }
         }
         var branches: [String: [Record]] = [:]
@@ -79,8 +79,8 @@ public struct TaskOutline {
             if let parent = task.parentID, included[parent] != nil { branches[parent, default: []].append(task) }
             else { top.append(task) }
         }
-        children = branches.mapValues { TaskOrdering.sorted($0, by: sort) }
-        roots = TaskOrdering.sorted(top, by: sort)
+        children = branches.mapValues { TaskOrdering.sorted($0, by: sort, viewID: viewID) }
+        roots = TaskOrdering.sorted(top, by: sort, viewID: viewID)
     }
     public static func ancestors(of task: Record, records: [String: Record]) -> [Record] {
         var result: [Record] = []; var seen: Set<String> = [task.id]; var parentID = task.parentID

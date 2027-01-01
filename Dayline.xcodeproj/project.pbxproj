@@ -7,7 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		45991F134E22AB3109F6B002 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 45991F134E22AB3109F6B001 /* AppIcon.icon */; };
+		45991F134E22AB3109F6B003 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 45991F134E22AB3109F6B001 /* AppIcon.icon */; };
 		0291346F05A82A5C5EF34844 /* DaylineShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A76880D903780BC4D7B43287 /* DaylineShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A713C0FF63AC097B82410000 /* DaylineWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A713C0FF63AC097B82410002 /* DaylineWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A4C06FA3CE23002F9D670000 /* DaylineMacShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A4C06FA3CE23002F9D670002 /* DaylineMacShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -17,6 +21,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = 00B2D228D29C40FCDD0442C6;
 			remoteInfo = "Dayline-Share";
+		};
+		A713C0FF63AC097B82410001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 244210E48437B6556980A702 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A713C0FF63AC097B82410005;
+			remoteInfo = "Dayline-Widget";
+		};
+		A4C06FA3CE23002F9D670001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 244210E48437B6556980A702 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A4C06FA3CE23002F9D670005;
+			remoteInfo = "Dayline-MacShare";
 		};
 /* End PBXContainerItemProxy section */
 
@@ -28,6 +46,18 @@
 			dstSubfolderSpec = 13;
 			files = (
 				0291346F05A82A5C5EF34844 /* DaylineShare.appex in Embed App Extensions */,
+				A713C0FF63AC097B82410000 /* DaylineWidget.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A4C06FA3CE23002F9D67000D /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A4C06FA3CE23002F9D670000 /* DaylineMacShare.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -35,15 +65,31 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		45991F134E22AB3109F6B001 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = Config/AppIcon.icon; sourceTree = SOURCE_ROOT; };
 		AABBCCDDEEFF112233445566 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Shared.xcconfig; sourceTree = SOURCE_ROOT; };
 		00CDF4EF4EEA127714540B01 /* Dayline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Dayline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		79BF7253A9AC6519C7697C31 /* Dayline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Dayline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A76880D903780BC4D7B43287 /* DaylineShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = DaylineShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A713C0FF63AC097B82410002 /* DaylineWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = DaylineWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A4C06FA3CE23002F9D670002 /* DaylineMacShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = DaylineMacShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		1BE44AECC7904FBC9A200001 /* Only share palette code with the widget */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+				DaylineDesign.swift,
+			);
+			target = A713C0FF63AC097B82410005 /* Dayline-Widget */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		64744BAF389999A9C769F396 /* Share */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Share; sourceTree = "<group>"; };
-		BC06156CD327575497D5C161 /* Design */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Design; sourceTree = "<group>"; };
+		A713C0FF63AC097B82410003 /* Widget */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Widget; sourceTree = "<group>"; };
+		A4C06FA3CE23002F9D670003 /* MacShare */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MacShare; sourceTree = "<group>"; };
+		BC06156CD327575497D5C161 /* Design */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (1BE44AECC7904FBC9A200001 /* Only share palette code with the widget */, ); explicitFileTypes = {}; explicitFolders = (); path = Design; sourceTree = "<group>"; };
 		FC02407E73F197715B4F90DC /* Sources/DaylineCore */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Sources/DaylineCore; sourceTree = "<group>"; };
 		FC233BDA2344D97687F5A251 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = App; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -70,6 +116,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A713C0FF63AC097B82410004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A4C06FA3CE23002F9D670004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -79,6 +139,8 @@
 				00CDF4EF4EEA127714540B01 /* Dayline.app */,
 				79BF7253A9AC6519C7697C31 /* Dayline.app */,
 				A76880D903780BC4D7B43287 /* DaylineShare.appex */,
+				A713C0FF63AC097B82410002 /* DaylineWidget.appex */,
+				A4C06FA3CE23002F9D670002 /* DaylineMacShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -87,10 +149,13 @@
 			isa = PBXGroup;
 			children = (
 				AABBCCDDEEFF112233445566 /* Shared.xcconfig */,
+				45991F134E22AB3109F6B001 /* AppIcon.icon */,
 				FC233BDA2344D97687F5A251 /* App */,
 				FC02407E73F197715B4F90DC /* Sources/DaylineCore */,
 				0A3E27B8CA818264D75C8D81 /* Products */,
 				64744BAF389999A9C769F396 /* Share */,
+				A713C0FF63AC097B82410003 /* Widget */,
+				A4C06FA3CE23002F9D670003 /* MacShare */,
 				BC06156CD327575497D5C161 /* Design */,
 			);
 			sourceTree = "<group>";
@@ -120,6 +185,49 @@
 			productReference = A76880D903780BC4D7B43287 /* DaylineShare.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A713C0FF63AC097B82410005 /* Dayline-Widget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A713C0FF63AC097B8241000C /* Build configuration list for PBXNativeTarget "Dayline-Widget" */;
+			buildPhases = (
+				A713C0FF63AC097B82410007 /* Sources */,
+				A713C0FF63AC097B82410004 /* Frameworks */,
+				A713C0FF63AC097B82410006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A713C0FF63AC097B82410003 /* Widget */,
+				BC06156CD327575497D5C161 /* Design */,
+				FC02407E73F197715B4F90DC /* Sources/DaylineCore */,
+			);
+			name = "Dayline-Widget";
+			productName = DaylineWidget;
+			productReference = A713C0FF63AC097B82410002 /* DaylineWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A4C06FA3CE23002F9D670005 /* Dayline-MacShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A4C06FA3CE23002F9D67000C /* Build configuration list for PBXNativeTarget "Dayline-MacShare" */;
+			buildPhases = (
+				A4C06FA3CE23002F9D670007 /* Sources */,
+				A4C06FA3CE23002F9D670004 /* Frameworks */,
+				A4C06FA3CE23002F9D670006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A4C06FA3CE23002F9D670003 /* MacShare */,
+				FC02407E73F197715B4F90DC /* Sources/DaylineCore */,
+			);
+			name = "Dayline-MacShare";
+			productName = DaylineMacShare;
+			productReference = A4C06FA3CE23002F9D670002 /* DaylineMacShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		141F9CD4DCD8D214DDF37A43 /* Dayline-iOS */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = D120218E304839F3AD53D3BB /* Build configuration list for PBXNativeTarget "Dayline-iOS" */;
@@ -133,6 +241,7 @@
 			);
 			dependencies = (
 				218912FC72B70353B7F4A16E /* PBXTargetDependency */,
+				A713C0FF63AC097B82410008 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				BC06156CD327575497D5C161 /* Design */,
@@ -151,10 +260,12 @@
 				51789F8035080DFADEB231DF /* Sources */,
 				6DB09AD8C99898EB6FB9FDDE /* Frameworks */,
 				1FE352F7BA0E68C2AAC99444 /* Resources */,
+				A4C06FA3CE23002F9D67000D /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A4C06FA3CE23002F9D670008 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				BC06156CD327575497D5C161 /* Design */,
@@ -192,6 +303,8 @@
 				3BFBBA178E5CFA50CC7D9D05 /* Dayline-Mac */,
 				141F9CD4DCD8D214DDF37A43 /* Dayline-iOS */,
 				00B2D228D29C40FCDD0442C6 /* Dayline-Share */,
+				A713C0FF63AC097B82410005 /* Dayline-Widget */,
+				A4C06FA3CE23002F9D670005 /* Dayline-MacShare */,
 			);
 		};
 /* End PBXProject section */
@@ -201,6 +314,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				45991F134E22AB3109F6B002 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,6 +322,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				45991F134E22AB3109F6B003 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -218,10 +333,38 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A713C0FF63AC097B82410006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A4C06FA3CE23002F9D670006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		021622DE8335798F6A7A8881 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A713C0FF63AC097B82410007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A4C06FA3CE23002F9D670007 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -249,6 +392,16 @@
 			isa = PBXTargetDependency;
 			target = 00B2D228D29C40FCDD0442C6 /* Dayline-Share */;
 			targetProxy = 02FA8DE9D62F3D4CBC703AC3 /* PBXContainerItemProxy */;
+		};
+		A713C0FF63AC097B82410008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A713C0FF63AC097B82410005 /* Dayline-Widget */;
+			targetProxy = A713C0FF63AC097B82410001 /* PBXContainerItemProxy */;
+		};
+		A4C06FA3CE23002F9D670008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A4C06FA3CE23002F9D670005 /* Dayline-MacShare */;
+			targetProxy = A4C06FA3CE23002F9D670001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -287,6 +440,60 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A713C0FF63AC097B82410009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AABBCCDDEEFF112233445566 /* Shared.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Widget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LIFEOS_BUNDLE_ID).Widget";
+				PRODUCT_NAME = DaylineWidget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "LIFEOS_WIDGET";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A4C06FA3CE23002F9D670009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AABBCCDDEEFF112233445566 /* Shared.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/MacShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/MacShare-Info.plist";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LIFEOS_BUNDLE_ID).MacShare";
+				PRODUCT_NAME = DaylineMacShare;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "LIFEOS_MAC_SHARE";
+				SWIFT_VERSION = 5.0;
+				ENABLE_HARDENED_RUNTIME = YES;
 			};
 			name = Release;
 		};
@@ -353,7 +560,7 @@
 				PRODUCT_NAME = Dayline;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DAYLINE_LOCAL;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DAYLINE_LOCAL LIFEOS_PHONE";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -388,6 +595,62 @@
 			};
 			name = Preview;
 		};
+		A713C0FF63AC097B8241000A /* Preview */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AABBCCDDEEFF112233445566 /* Shared.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LIFEOS_BUNDLE_ID).Widget";
+				PRODUCT_NAME = DaylineWidget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DAYLINE_LOCAL LIFEOS_WIDGET";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Preview;
+		};
+		A4C06FA3CE23002F9D67000A /* Preview */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AABBCCDDEEFF112233445566 /* Shared.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/MacShare-Info.plist";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LIFEOS_BUNDLE_ID).MacShare";
+				PRODUCT_NAME = DaylineMacShare;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DAYLINE_LOCAL LIFEOS_MAC_SHARE";
+				SWIFT_VERSION = 5.0;
+				ENABLE_HARDENED_RUNTIME = YES;
+			};
+			name = Preview;
+		};
 		730CF9C7BB8F72E47C8C68B5 /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = AABBCCDDEEFF112233445566 /* Shared.xcconfig */;
@@ -409,7 +672,7 @@
 				PRODUCT_NAME = Dayline;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "LIFEOS_PHONE";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -454,6 +717,60 @@
 			};
 			name = Debug;
 		};
+		A713C0FF63AC097B8241000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AABBCCDDEEFF112233445566 /* Shared.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Widget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LIFEOS_BUNDLE_ID).Widget";
+				PRODUCT_NAME = DaylineWidget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG LIFEOS_WIDGET";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A4C06FA3CE23002F9D67000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AABBCCDDEEFF112233445566 /* Shared.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/MacShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/MacShare-Info.plist";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LIFEOS_BUNDLE_ID).MacShare";
+				PRODUCT_NAME = DaylineMacShare;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG LIFEOS_MAC_SHARE";
+				SWIFT_VERSION = 5.0;
+				ENABLE_HARDENED_RUNTIME = YES;
+			};
+			name = Debug;
+		};
 		C3C2B4DC8E9E0A131D0B1D70 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = AABBCCDDEEFF112233445566 /* Shared.xcconfig */;
@@ -475,7 +792,7 @@
 				PRODUCT_NAME = Dayline;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG LIFEOS_PHONE";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -552,6 +869,26 @@
 				93118F1AF458C4C795DDCFE4 /* Debug */,
 				5EAD6CE229C46D4C76E80EB9 /* Preview */,
 				12966E4C8683DB296D1D3948 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A713C0FF63AC097B8241000C /* Build configuration list for PBXNativeTarget "Dayline-Widget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A713C0FF63AC097B8241000B /* Debug */,
+				A713C0FF63AC097B8241000A /* Preview */,
+				A713C0FF63AC097B82410009 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A4C06FA3CE23002F9D67000C /* Build configuration list for PBXNativeTarget "Dayline-MacShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A4C06FA3CE23002F9D67000B /* Debug */,
+				A4C06FA3CE23002F9D67000A /* Preview */,
+				A4C06FA3CE23002F9D670009 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

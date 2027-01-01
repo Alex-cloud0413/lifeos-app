@@ -21,7 +21,12 @@ import UserNotifications
     private(set) var events: [ChangeEvent] = []
     private(set) var container: ModelContainer?
     var errorMessage: String?
+    var sharedInboxIssue: String?
+    #if os(macOS)
+    var shareIndexIssue: String?
+    #endif
     var syncStatus = "正在检查 iCloud…"
+    var pendingImages = 0
     var lastImport: Date?
     var lastExport: Date?
     var cloudAvailable = false
@@ -31,7 +36,10 @@ import UserNotifications
     let cloudEnabled: Bool
     private var observers: [NSObjectProtocol] = []
     private var timer: Timer?
-    @ObservationIgnored private var eventIndex = EventIndex()
+    @ObservationIgnored private var eventIndex = LiveEventIndex()
+    @ObservationIgnored private var recent: RecentCloudSync?
+    @ObservationIgnored private var recentFile: URL?
+    @ObservationIgnored private var recentActive = false
     private let actorID: String
     #if os(macOS)
     private var server: AgentServer?
@@ -43,13 +51,10 @@ import UserNotifications
         #else
         cloudEnabled = true
         #endif
-        // Clear this app's old reminders without requesting notification permission.
-        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
-        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         let stored = UserDefaults.standard.string(forKey: "deviceActor") ?? UUID().uuidString
         actorID = stored; UserDefaults.standard.set(stored, forKey: "deviceActor")
         do {
-            var directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LifeOS", isDirectory: true)
+            var directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LifeOS-Personal", isDirectory: true)
             #if DAYLINE_LOCAL
             // Isolate synthetic preview runs from any existing local preview content.
             if let path = ProcessInfo.processInfo.environment["LIFEOS_PREVIEW_DATA_DIR"], !path.isEmpty {
@@ -64,14 +69,36 @@ import UserNotifications
             container?.mainContext.autosaveEnabled = false
             try reload()
             ready = true
+            #if DAYLINE_LOCAL
+            // Round-trip only explicitly supplied fixtures in a separate Preview store.
+            if ProcessInfo.processInfo.environment["LIFEOS_PREVIEW_ROUNDTRIP"] == "1",
+               let path = ProcessInfo.processInfo.environment["LIFEOS_PREVIEW_DATA_DIR"], !path.isEmpty {
+                let fixture = directory.appendingPathComponent("fixture.json")
+                if events.isEmpty, FileManager.default.fileExists(atPath: fixture.path) {
+                    _ = try importArchive(Data(contentsOf: fixture))
+                }
+                Task {
+                    do { try await exportArchive().write(to: directory.appendingPathComponent("roundtrip.json"), options: .atomic) }
+                    catch { errorMessage = error.localizedDescription }
+                }
+            }
+            #endif
+            consumeWidgetActions()
+            rolloverIfNeeded()
+            refreshReminders()
             syncStatus = cloudEnabled ? "等待 iCloud 状态" : "本机预览 · 尚未连接 iCloud"
             observeCloud()
             // Cloud imports and foregrounding drive refreshes; this is only a light recovery poll.
             timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-                Task { @MainActor in do { try self?.reload() } catch { self?.errorMessage = "读取任务失败：\(error.localizedDescription)" } }
+                Task { @MainActor in do { try self?.reload(); self?.syncPictures() } catch { self?.errorMessage = "读取任务失败：\(error.localizedDescription)" } }
             }
             #if os(macOS)
-            if UserDefaults.standard.bool(forKey: "agentEnabled") { startAgent() }
+            #if DAYLINE_LOCAL
+            let testAgent = !(ProcessInfo.processInfo.environment["LIFEOS_PREVIEW_DATA_DIR"] ?? "").isEmpty && ProcessInfo.processInfo.environment["LIFEOS_PREVIEW_AGENT"] == "1"
+            #else
+            let testAgent = false
+            #endif
+            if testAgent || UserDefaults.standard.bool(forKey: "agentEnabled") { startAgent(persist: !testAgent) }
             #endif
             Task { await refreshCloudStatus() }
         } catch {
@@ -90,37 +117,103 @@ import UserNotifications
         for row in rows {
             guard row.schema == 1 else { throw CommandError("schema", "资料来自较新版本，请先升级 App。") }
             present.insert(row.logicalID)
-            guard eventIndex.event(row.logicalID) == nil else { continue }
+            guard eventIndex.committed.event(row.logicalID) == nil else { continue }
             let event = try JSONDecoder().decode(ChangeEvent.self, from: row.payload)
             guard event.schema == 1, event.id == row.logicalID else { throw CommandError("corrupt_event", "发现无法校验的操作记录，已停止更新显示。") }
             incoming.append(event)
         }
-        if !projection.eventIDs.isSubset(of: present) {
+        let pending = eventIndex.pending.count
+        if !eventIndex.committed.projection.eventIDs.isSubset(of: present) {
             // Honour an authoritative store replacement without retaining ghost records.
-            var replacement = EventIndex()
-            try replacement.merge(present.compactMap { eventIndex.event($0) } + incoming)
-            eventIndex = replacement
-        } else if try !eventIndex.merge(incoming) { return }
+            try eventIndex.commit(present.compactMap { eventIndex.committed.event($0) } + incoming, replacing: true)
+        } else if try !eventIndex.commit(incoming) { return }
+        if pending != eventIndex.pending.count { cachePending() }
         publishProjection()
-        let migration = Structure.legacyChanges(projection)
-        if !migration.isEmpty {
-            let event = ChangeEvent(actor: actorID, clock: projection.clock + 1, changes: migration)
-            do { context.insert(try SyncEvent(event: event)); try context.save() }
-            catch { context.rollback(); throw error }
-            try eventIndex.merge([event]); publishProjection()
-        }
     }
     private func publishProjection() {
-        events = eventIndex.events; projection = eventIndex.projection
+        events = eventIndex.visible.events; projection = eventIndex.visible.projection
+        refreshReminders()
+        syncPictures()
+        publishWidgetSnapshot()
     }
 
-    @discardableResult func execute(_ request: AgentRequest) throws -> AgentResponse {
+    private func recentSync() -> RecentCloudSync? {
+        guard ready, cloudEnabled else { return nil }
+        if let recent { return recent }
+        let bridge = RecentCloudSync(images: .shared) { [weak self] events in
+            guard let self else { return }
+            try self.reload()
+            if try self.eventIndex.accept(events) {
+                self.cachePending()
+                self.publishProjection()
+                self.consumeWidgetActions()
+                self.rolloverIfNeeded()
+            }
+        }
+        bridge.onAccount = { [weak self] key in
+            guard let self, let url = self.container?.configurations.first?.url else { return }
+            let file = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + "." + key + ".pending")
+            self.recentFile = file
+            guard let data = try? Data(contentsOf: file),
+                  let restored = try? JSONDecoder().decode([ChangeEvent].self, from: data) else { return }
+            if (try? self.eventIndex.accept(restored)) == true {
+                self.publishProjection()
+                self.consumeWidgetActions()
+            }
+            self.cachePending()
+        }
+        recent = bridge
+        return bridge
+    }
+
+    /// Cache only the gap between a fast arrival and its SwiftData import. A different
+    /// account or environment can never load the previous account's pending events.
+    private func cachePending() {
+        guard let recentFile else { return }
+        if eventIndex.pending.isEmpty { try? FileManager.default.removeItem(at: recentFile); return }
+        do {
+            let data = try JSONEncoder().encode(Array(eventIndex.pending.values))
+            try data.write(to: recentFile, options: .atomic)
+            var url = recentFile
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try url.setResourceValues(values)
+        } catch {
+            // Still wait for the system mirror. Do not interrupt unrelated editing.
+            cloudDiagnostics = "近期更新暂未缓存，正在等待系统同步"
+        }
+    }
+
+    func foregroundSync(_ active: Bool) {
+        recentActive = active
+        recentSync()?.setActive(active)
+    }
+
+    func requestCloudChanges() {
+        recentSync()?.prompt()
+    }
+    private func syncPictures() {
+        guard cloudEnabled else { return }
+        pendingImages = InlineImages.shared.retryArchivedUploads(events: events)
+        for item in projection.records.values where item.kind == "task" && !projection.isHidden(item) {
+            InlineImages.shared.sync(item.notes)
+        }
+    }
+
+    @discardableResult func execute(_ request: AgentRequest, fromAgent: Bool = false, at now: Date = Date()) throws -> AgentResponse {
+        let actor = fromAgent ? "agent:" + actorID : actorID
         guard request.version == 1 else { throw CommandError("unsupported_version", "不支持的协议版本。") }
         guard !request.requestID.isEmpty, request.requestID.utf8.count <= 200 else { throw CommandError("invalid_request", "requestID 不能为空或超过 200 字节。") }
         guard ready, let context = container?.mainContext else { throw CommandError("store_unavailable", "任务库不可用，未执行修改。") }
         try reload()
         if request.command == "status" {
-            return AgentResponse(message: "\(syncStatus)；\(cloudDiagnostics)；任务 \(projection.tasks.count) 条；操作记录 \(projection.eventIDs.count) 条；本地 Agent \(agentStatus)。CLI 成功表示本机已保存，不代表其他设备已收到。")
+            syncPictures()
+            let imageStatus = InlineImages.shared.transferDiagnostic
+            let diagnostics = [syncStatus, cloudDiagnostics,
+                pendingImages == 0 ? "" : "待上传原图 \(pendingImages) 张",
+                imageStatus.isEmpty ? "" : "图片传输重试中 \(imageStatus)",
+                "任务 \(projection.query(TaskFilter(includeCompleted: true)).count) 条", "本地 Agent \(agentStatus)"]
+            return AgentResponse(message: diagnostics.filter { !$0.isEmpty }.joined(separator: "，") + "。CLI 写入成功表示本机已保存。")
         }
         if request.command == "history.list" {
             let offset = request.fields["offset"]?.number ?? 0, limit = request.fields["limit"]?.number ?? 50
@@ -143,15 +236,17 @@ import UserNotifications
         let prepared: PreparedCommand
         if request.command == "event.undo" {
             if projection.eventIDs.contains(request.requestID) { return AgentResponse(message: "撤回已执行。", eventID: request.requestID) }
-            let event = try History.undo(request.id ?? "", events: events, requestID: request.requestID, actor: actorID)
+            let event = try History.undo(request.id ?? "", events: events, requestID: request.requestID, actor: actor)
             prepared = PreparedCommand(event: event, response: AgentResponse(message: "已撤回；原始历史仍保留。", eventID: event.id))
-        } else { prepared = try Commands.prepare(request, projection: projection, actor: actorID) }
+        } else { prepared = try Commands.prepare(request, projection: projection, actor: actor, now: now) }
         if let event = prepared.event {
+            try InlineImages.shared.validateReferences(in: event, history: events)
             do { context.insert(try SyncEvent(event: event)); try context.save() }
             catch { context.rollback(); throw error }
             // Save durably first, then publish this one event; no second fetch/decode/replay.
-            try eventIndex.merge([event])
+            try eventIndex.commit([event])
             publishProjection()
+            recentSync()?.send(event)
         }
         return prepared.response
     }
@@ -170,14 +265,29 @@ import UserNotifications
     }
 
     func consumeSharedInbox() {
-        #if os(iOS) && !DAYLINE_LOCAL
+        #if !DAYLINE_LOCAL
+        // A foreground check is passive. Don't interrupt editing with an alert
+        // whenever the app gains focus. Leave failed captures in place for retry.
+        var issue: String?
         do {
             for url in try FileManager.default.contentsOfDirectory(at: SharedInbox.directory(), includingPropertiesForKeys: nil) where url.pathExtension == "json" {
-                let capture = try JSONDecoder().decode(SharedCapture.self, from: Data(contentsOf: url))
-                _ = try execute(AgentRequest(command: "task.add", requestID: "share-" + capture.id, fields: ["title": .string(capture.title), "notes": .string(capture.notes)]))
-                try FileManager.default.removeItem(at: url)
+                do {
+                    let capture = try JSONDecoder().decode(SharedCapture.self, from: Data(contentsOf: url))
+                    let requestID = "share-" + capture.id
+                    if !projection.eventIDs.contains(requestID) {
+                        guard capture.notes.hasPrefix("images:") else { continue }
+                        try consumeImageShare(capture)
+                    }
+                    InlineImages.shared.clearShare(capture.notes)
+                    try FileManager.default.removeItem(at: url)
+                } catch {
+                    issue = "有分享的图片尚未导入，原文件已保留。"
+                }
             }
-        } catch { errorMessage = "接收分享内容失败：\(error.localizedDescription)" }
+        } catch {
+            issue = "暂时无法访问图片分享文件夹。"
+        }
+        sharedInboxIssue = issue
         #endif
     }
     func batch(_ ids: [String], action: String = "update", fields: [String: Value] = [:]) {
@@ -194,16 +304,19 @@ import UserNotifications
         update(task.id, fields)
     }
 
-    func exportArchive() throws -> Data {
+    func exportArchive() async throws -> Data {
         try reload()
-        let archive = EventArchive(format: "dayline-events", version: 1, exportedAt: Date(), events: events)
+        let snapshot = events
+        let notes = EventArchive.bodies(snapshot)
+        try await InlineImages.shared.downloadAll(notes)
+        let images = try InlineImages.shared.archive(notes)
+        let archive = EventArchive(format: "lifeos-personal", version: 2, exportedAt: Date(), events: snapshot, images: images)
         let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try e.encode(archive)
     }
     func importArchive(_ data: Data) throws -> Int {
-        guard data.count <= 50_000_000 else { throw CommandError("too_large", "导入文件超过 50 MB。") }
         let archive = try JSONDecoder().decode(EventArchive.self, from: data)
-        guard archive.format == "dayline-events", archive.version == 1, archive.events.allSatisfy({ $0.schema == 1 && $0.clock > 0 && !$0.id.isEmpty }) else { throw CommandError("invalid_archive", "备份格式或版本无效。") }
+        guard archive.format == "lifeos-personal", archive.version == 2, archive.events.allSatisfy({ $0.schema == 1 && $0.clock > 0 && !$0.id.isEmpty }) else { throw CommandError("invalid_archive", "备份格式或版本无效。") }
         guard let context = container?.mainContext else { throw CommandError("store_unavailable", "任务库不可用。") }
         try reload()
         let known = Dictionary(events.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -213,6 +326,9 @@ import UserNotifications
             unique[event.id] = event
         }
         let incoming = unique.values.filter { known[$0.id] == nil }
+        let referenced = Set(EventArchive.bodies(archive.events).flatMap { InlineImages.shared.identifiers($0) })
+        guard referenced == Set(archive.images.keys) else { throw CommandError("images", "备份中的图片与正文引用不匹配。") }
+        try InlineImages.shared.restore(archive.images)
         do { for event in incoming { context.insert(try SyncEvent(event: event)) }; try context.save() }
         catch { context.rollback(); throw error }
         try reload(); return incoming.count
@@ -226,10 +342,11 @@ import UserNotifications
             cloudAvailable = status == .available
             switch status {
             case .available:
-                if lastImport == nil && lastExport == nil { syncStatus = "iCloud 已登录 · 等待首次同步" }
+                if lastImport == nil && lastExport == nil { syncStatus = "iCloud 已登录 · 正在检查连接" }
                 do {
                     let zones = try await CKContainer(identifier: AppConfiguration.cloudContainer).privateCloudDatabase.allRecordZones()
                     cloudDiagnostics = "私有数据库可访问，\(zones.count) 个数据区"
+                    if syncStatus == "iCloud 已登录 · 正在检查连接" { syncStatus = "iCloud 已连接" }
                 } catch {
                     cloudAvailable = false
                     cloudDiagnostics = Self.cloudErrorDescription(error)
@@ -251,6 +368,14 @@ import UserNotifications
         observers.append(NotificationCenter.default.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                self.recent?.stop()
+                self.recent = nil
+                self.recentFile = nil
+                if !self.eventIndex.pending.isEmpty {
+                    self.eventIndex.clearPending()
+                    self.publishProjection()
+                }
+                if self.recentActive { self.foregroundSync(true) }
                 self.lastImport = nil; self.lastExport = nil
                 self.cloudDiagnostics = ""
                 await self.refreshCloudStatus()
@@ -274,7 +399,7 @@ import UserNotifications
                     if event.type == .export { self.lastExport = event.endDate }
                     self.syncStatus = event.type == .setup ? "iCloud 已连接 · 等待同步" : "iCloud 最近一次同步成功"
                     if event.type == .import {
-                        do { try self.reload() } catch { self.errorMessage = error.localizedDescription }
+                        do { try self.reload(); self.consumeWidgetActions(); self.rolloverIfNeeded() } catch { self.errorMessage = error.localizedDescription }
                     }
                 }
             }
@@ -306,16 +431,17 @@ import UserNotifications
     }
 
     #if os(macOS)
-    func startAgent() {
+    func startAgent(persist: Bool = true) {
         guard server == nil, ready else { return }
         do {
             let agent = AgentServer()
             try agent.start { [weak self] request in
                 guard let self else { return AgentResponse(ok: false, message: "App 已关闭。", errorCode: "app_closed") }
-                do { return try self.execute(request) }
+                do { return try await self.acceptAgent(request) }
                 catch { return AgentResponse(ok: false, message: error.localizedDescription, errorCode: (error as? CommandError)?.code ?? "storage_error") }
             }
-            server = agent; agentStatus = "已连接，仅当前 Mac 用户可访问"; UserDefaults.standard.set(true, forKey: "agentEnabled")
+            server = agent; agentStatus = "已连接，仅当前 Mac 用户可访问"
+            if persist { UserDefaults.standard.set(true, forKey: "agentEnabled") }
         } catch { errorMessage = error.localizedDescription; agentStatus = "连接失败" }
     }
     func stopAgent() { server?.stop(); server = nil; agentStatus = "未开启"; UserDefaults.standard.set(false, forKey: "agentEnabled") }
@@ -327,4 +453,8 @@ struct EventArchive: Codable {
     var version: Int
     var exportedAt: Date
     var events: [ChangeEvent]
+    var images: [String:Data]
+    static func bodies(_ events: [ChangeEvent]) -> [String] {
+        events.flatMap { $0.changes.compactMap { $0.fields["notes"]?.string } }
+    }
 }

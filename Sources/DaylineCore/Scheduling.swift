@@ -1,15 +1,18 @@
 import Foundation
 
 public enum Recurrence {
-    public static let choices = ["none", "daily", "weekdays", "weekly", "biweekly", "monthly", "yearly"]
-    public static func next(after date: Date, rule: String, calendar: Calendar = .current, anchor: Date? = nil) -> Date? {
+    public static let choices = ["none", "daily", "weekdays", "weekends", "weekly", "biweekly", "monthly", "yearly", "custom", "afterCompletion"]
+    public static func next(after date: Date, rule: String, calendar: Calendar = .current, anchor: Date? = nil, interval: Int = 1) -> Date? {
         switch rule {
         case "daily": return calendar.date(byAdding: .day, value: 1, to: date)
         case "weekly": return calendar.date(byAdding: .day, value: 7, to: date)
         case "biweekly": return calendar.date(byAdding: .day, value: 14, to: date)
-        case "weekdays":
+        case "custom", "afterCompletion":
+            guard (1...36500).contains(interval) else { return nil }
+            return calendar.date(byAdding: .day, value: interval, to: date)
+        case "weekdays", "weekends":
             var next = date
-            repeat { guard let d = calendar.date(byAdding: .day, value: 1, to: next) else { return nil }; next = d } while [1,7].contains(calendar.component(.weekday, from: next))
+            repeat { guard let d = calendar.date(byAdding: .day, value: 1, to: next) else { return nil }; next = d } while [1,7].contains(calendar.component(.weekday, from: next)) == (rule == "weekdays")
             return next
         case "monthly", "yearly":
             let component: Calendar.Component = rule == "monthly" ? .month : .year

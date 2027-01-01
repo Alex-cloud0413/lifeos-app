@@ -30,7 +30,12 @@ final class StructureTests: XCTestCase {
         let b = try apply("project.add", nil, ["title": .string("B")], events: &events).records[0]
         let root = try apply("task.add", nil, ["title": .string("Root"), "listID": .string(a.id)], events: &events).records[0]
         let child = try apply("task.add", nil, ["title": .string("Child"), "parentID": .string(root.id)], events: &events).records[0]
-        let leaf = try apply("task.add", nil, ["title": .string("Leaf"), "parentID": .string(child.id)], events: &events).records[0]
+        // A pre-redesign archive may already contain grandchildren. Moving
+        // such a tree must preserve it without allowing new nested writes.
+        events.append(ChangeEvent(actor: "legacy", clock: events.count + 1, changes: [
+            Change(entity: "task:legacyLeaf", fields: ["title": .string("Leaf"), "parentID": .string(child.id), "listID": .string(a.id)])
+        ]))
+        let leaf = try XCTUnwrap(Projection(events: events).records["task:legacyLeaf"])
         let move = try apply("task.update", root.id, ["listID": .string(b.id)], events: &events)
         let p = Projection(events: events)
         for id in [root.id, child.id, leaf.id] { XCTAssertEqual(p.records[id]?.listID, b.id) }
@@ -50,8 +55,8 @@ final class StructureTests: XCTestCase {
             if view == "trash" { for id in [owned.id, other.id] { try apply("task.trash", id, events: &events) } }
             let p = Projection(events: events)
             var scoped = TaskFilter(view: view); scoped.directionID = direction.id
-            XCTAssertEqual(p.query(scoped).map(\.id), [owned.id])
-            XCTAssertEqual(p.query(TaskFilter(view: view, listID: project.id)).map(\.id), [owned.id])
+            XCTAssertEqual(p.query(scoped, now: now).map(\.id), [owned.id])
+            XCTAssertEqual(p.query(TaskFilter(view: view, listID: project.id), now: now).map(\.id), [owned.id])
         }
     }
     func testInvalidDirectionAndDeletingNonemptyDirectionAreRejected() throws {
@@ -81,17 +86,17 @@ final class StructureTests: XCTestCase {
         XCTAssertTrue(Structure.legacyChanges(after).isEmpty)
         XCTAssertEqual(after.records, Projection(events: events + [x, y]).records)
     }
-    func testRemovedReminderWritesAreRejectedAndLegacyCopiesDoNotReviveThem() throws {
+    func testCustomReminderCanBeEditedAndFollowsRecurringSchedule() throws {
         var events: [ChangeEvent] = []
-        XCTAssertThrowsError(try apply("task.add", nil, ["title": .string("X"), "reminder": .date(now)], events: &events))
-        let legacy = ChangeEvent(actor: "old", clock: 1, changes: [Change(entity: "task:legacy", fields: ["title": .string("旧任务"), "due": .date(now), "reminder": .date(now), "recurrence": .string("weekly")])])
-        events = [legacy]
-        try apply("task.update", "task:legacy", ["title": .string("仍可编辑")], events: &events)
-        XCTAssertThrowsError(try apply("task.batch", nil, ["ids": .strings(["task:legacy"]), "reminder": .date(now)], events: &events))
-        let copied = try apply("task.duplicate", "task:legacy", events: &events).records[0]
-        XCTAssertNil(copied.fields["reminder"])
-        let next = try apply("task.complete", "task:legacy", events: &events).records[1]
-        XCTAssertNil(next.fields["reminder"])
+        let task = try apply("task.add", nil, ["title": .string("重复"), "due": .date(now), "recurrence": .string("weekly"),
+                                             "reminder": .date(now)], events: &events).records[0]
+        let adjusted = now.addingTimeInterval(-600)
+        try apply("task.batch", nil, ["ids": .strings([task.id]), "reminder": .date(adjusted)], events: &events)
+        XCTAssertEqual(Projection(events: events).records[task.id]?.reminder, adjusted)
+        let copied = try apply("task.duplicate", task.id, events: &events).records[0]
+        XCTAssertNil(copied.reminder)
+        let next = try apply("task.complete", task.id, events: &events).records[1]
+        XCTAssertEqual(next.reminder, Calendar.current.date(byAdding: .day, value: 7, to: adjusted))
     }
     func testDirectionFilterSurvivesCodingAndOldFiltersRemainReadable() throws {
         var filter = TaskFilter(); filter.directionID = "direction:1"
@@ -128,7 +133,7 @@ final class TaskOutlineTests: XCTestCase {
         XCTAssertEqual(outline.rows().map(\.id), ["Root", "Child", "Leaf"])
         XCTAssertEqual(TaskOutline.ancestors(of: records[2], records: dictionary).map(\.id), ["Root", "Child"])
     }
-    func testThirtyTwoLevelsCreateEditMoveCompleteAndRestoreWithoutFlattening() throws {
+    func testLegacyThirtyTwoLevelsEditMoveCompleteAndRestoreWithoutFlattening() throws {
         var events: [ChangeEvent] = []
         func apply(_ request: AgentRequest) throws -> AgentResponse {
             let prepared = try Commands.prepare(request, projection: Projection(events: events), actor: "test")
@@ -138,7 +143,9 @@ final class TaskOutlineTests: XCTestCase {
         for level in 0..<32 {
             var fields: [String: Value] = ["title": .string("Level \(level)")]
             if let parent = ids.last { fields["parentID"] = .string(parent) }
-            ids.append(try apply(AgentRequest(command: "task.add", fields: fields)).records[0].id)
+            let id = "task:legacy-\(level)"
+            events.append(ChangeEvent(actor: "legacy", clock: level + 1, changes: [Change(entity: id, fields: fields)]))
+            ids.append(id)
         }
         _ = try apply(AgentRequest(command: "task.update", id: ids.last, fields: ["notes": .string("Deep edit")]))
         XCTAssertThrowsError(try apply(AgentRequest(command: "task.update", id: ids[0], fields: ["parentID": .string(ids.last!)])))

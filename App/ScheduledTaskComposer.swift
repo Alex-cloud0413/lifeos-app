@@ -18,8 +18,8 @@ struct ScheduledTaskComposer: View {
             Form {
                 TextField("任务标题", text: $title, axis: .vertical).focused($focused)
                 LifeDatePicker("日期", selection: $date, displayedComponents: .date)
-                Picker("专项", selection: $projectID) {
-                    Text("待整理").tag("inbox")
+                Picker("清单", selection: $projectID) {
+                    Text("收集箱").tag("inbox")
                     ForEach(store.projection.lists.filter { !$0.archived && $0["listType"].string != "note" }) { project in
                         Text(project.title).tag(project.id)
                     }

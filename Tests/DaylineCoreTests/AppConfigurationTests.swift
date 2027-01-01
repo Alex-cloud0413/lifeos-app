@@ -17,10 +17,14 @@ final class AppConfigurationTests: XCTestCase {
     func testCLIUsesTheForksBundleIdentifier() {
         let paths = LocalTransport.socketCandidates(home: "/Users/test", bundleIdentifier: "com.test.Custom")
         XCTAssertEqual(paths, [
-            "/Users/test/Library/Containers/com.test.Custom/Data/Library/Application Support/DL/cli.sock",
-            "/Users/test/Library/Application Support/LifeOS/cli.sock"
+            "/Users/test/Library/Containers/com.test.Custom/Data/.lifeos/cli.sock",
+            "/Users/test/Library/Application Support/LifeOS-Personal/cli.sock"
         ])
-        XCTAssertEqual(TaskLink.url("task:example").scheme, "lifeos")
+        XCTAssertEqual(TaskLink.url("task:example").scheme, "lifeos-personal")
+    }
+    func testSignedAppSocketFitsDarwinPathLimit() {
+        let paths = LocalTransport.socketCandidates(home: "/Users/exampleuser123", bundleIdentifier: "com.yourname.LifeOS.Personal")
+        for path in paths { XCTAssertNoThrow(try LocalTransport.address(path)) }
     }
     #endif
 }
