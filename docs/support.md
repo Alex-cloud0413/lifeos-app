@@ -16,11 +16,11 @@
 | 误删或误改任务 | 在「设置 → 最近删除 · 30 天」恢复任务，或从「设置 → 修改历史与撤销」核对具体操作。 |
 | Mac 上的 Agent 无法连接 | 在「设置 → 本地 Agent」确认已启用连接，按 [CLI 说明](cli.md)核对目标应用，再运行 `build/lifeos status`。 |
 
-## 备份与恢复
+## 任务备份与恢复
 
-在「设置 → 备份与恢复」选择「导出完整备份…」。备份包括原图和完整历史。若本机尚缺原图，请保持联网，等应用准备完成后再保存文件。备份可能包含已删除内容，请妥善保管。
+在「设置 → 任务备份与恢复」选择「导出任务备份…」。备份包括原图和完整历史。若本机尚缺原图，请保持联网，等应用准备完成后再保存文件。备份可能包含已删除内容，请妥善保管。
 
-「合并导入备份…」会合并并去重，不清空现有记录。导入前建议先导出一份当前备份。应用同步也会传递删除操作，请单独保留备份。
+「合并导入任务备份…」会合并并去重，不清空现有记录。导入前建议先导出一份当前备份。应用同步也会传递删除操作，请单独保留备份。
 
 ## 联系维护者
 
@@ -32,7 +32,7 @@ Open Today (「今天」) to add a task due today in the inbox, or add it from a
 
 - **Sync.** Preview is local only. On signed builds, use the same Apple Account with iCloud enabled. Open both apps and check 「设置 → iCloud 与数据 → 检查 iCloud 状态」. Check the sending device for pending originals. Full images can arrive after thumbnails.
 - **Image sharing.** Open the app. If an image-sharing error appears in Settings, select 「图片分享 → 重试」.
-- **Recovery.** Use 「设置 → 最近删除 · 30 天」 to restore recently deleted tasks. Export a full backup under 「备份与恢复」 before importing. The import merges and deduplicates events. Backups include original images and history.
+- **Recovery.** Use 「设置 → 最近删除 · 30 天」 to restore recently deleted tasks. Export a task backup under 「任务备份与恢复」 before importing. The import merges and deduplicates events. Backups include original images and history.
 - **Agents.** Enable access under 「设置 → 本地 Agent」 on Mac, select the correct app and run `build/lifeos status`. See the [English README](../README.en.md#local-agents).
 
 For help, use [GitHub Issues](https://github.com/Alex-cloud0413/lifeos-app/issues). Include app and OS versions, steps to reproduce and the expected result. Redact screenshots and keep private tasks, backups and credentials out of reports. See [Privacy](privacy.md#english) and [Security](../SECURITY.md).

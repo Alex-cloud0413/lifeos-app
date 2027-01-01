@@ -1,19 +1,22 @@
-# Life · OS 个人版 2.0
+# Life · OS 个人版 3.0
 
 [English](README.en.md) · [恢复开发](docs/resuming-development.md) · [使用帮助](docs/support.md) · [隐私与数据](docs/privacy.md)
 
-在 Mac 和 iPhone 上管理清单、任务和图片。打开「今天」就能看到当天安排和顺延的待办。离线时可以继续编辑，联网后通过同一 Apple 账号的 CloudKit 私有数据库同步。
+在 Mac 和 iPhone 上管理任务、日历、记账和复盘。打开「今天」就能看到当天安排和顺延的待办。离线时可以继续编辑，联网后通过同一 Apple 账号的 CloudKit 私有数据库同步。
 
 - **任务**　收集箱、自定义清单、一层子任务、检查事项、重复与提醒。富文本正文可以一次插入多张图片。
 - **日历**　在日、周视图中拖动排期。年视图用蓝色显示原计划日的任务密度，用绿色显示实际完成日的完成量。
 - **快速录入**　Mac 支持全局快捷键 ⌘⇧空格，iPhone 支持主屏幕小组件和快捷指令。两端均可通过系统分享接收图片。
-- **本地 Agent**　Mac 提供可选的命令行接口。App 不内置 AI 服务。
+- **本地 Agent**　Mac 提供可选的命令行接口。支持任务与账目读写、操作记录、确认和撤销。
+- **记账**　「今天」点「记一笔」直接记录。账本的「明细」「统计」保留成本与实际支付两种口径。
+- **复盘**　开启后单笔记账异步分析，周报和月报综合行动与花费。可选择专项与日期，查看依据、纠正关联并把建议转为待办。
+- **AI 对话**　在「复盘 → 关于我」管理偏好、原则和模型。明确指令可直接执行，批量修改、删除及变更付款状态先预览。详见[3.0 使用与迁移](docs/3.0.md)。
 
-[Mac 任务列表](docs/previews/four-mac-tasks.png) · [iPhone「今天」](docs/previews/four-phone.png) · [年视图](docs/previews/four-year-light.png) · [66 项需求](<Life · OS 需求确认稿.md>)
+[Mac 任务列表](docs/previews/four-mac-tasks.png) · [iPhone「今天」](docs/previews/four-phone.png) · [年视图](docs/previews/four-year-light.png) · [3.0 需求与验收](docs/requirements-3.0.md) · [原 66 项需求](<Life · OS 需求确认稿.md>)
 
 ## 本机预览
 
-Mac 和 iPhone 统一从 `main` 拉取代码。已有本地仓库请按[更新步骤](docs/resuming-development.md#更新已有仓库)操作。首次获取源码时，在准备存放工程的目录运行以下命令。
+`main` 包含 3.0.0（构建 35）的双端源码、命令行工具和测试。已有本地仓库请按[更新步骤](docs/resuming-development.md#更新已有仓库)操作。首次获取源码时，在准备存放工程的目录运行以下命令。
 
 ```sh
 git clone --branch main https://github.com/Alex-cloud0413/lifeos-app.git
@@ -37,7 +40,7 @@ SwiftData 同步完整操作历史，前台通过 `LifeOSRecent` 加快近期变
 
 ## 本地 Agent
 
-在 Mac 的「设置 → 本地 Agent → 启用连接」中确认授权后，当前登录用户下的本地程序可以通过 Unix socket 读写全部任务和附件。请只连接可信工具。以下命令用于只读检查，签名版请先按 [CLI 说明](docs/cli.md)设置 `LIFEOS_BUNDLE_ID` 和 `LIFEOS_URL_SCHEME`，核对目标应用。
+在 Mac 的「设置 → 本地 Agent → 启用连接」中确认授权后，当前登录用户下的本地程序可以通过 Unix socket 读写全部任务、附件和账目。请只连接可信工具。以下命令用于只读检查，签名版请先按 [CLI 说明](docs/cli.md)设置 `LIFEOS_BUNDLE_ID` 和 `LIFEOS_URL_SCHEME`，核对目标应用。
 
 ```sh
 build/lifeos status

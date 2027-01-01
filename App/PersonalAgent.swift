@@ -6,6 +6,41 @@ import Foundation
 /// No path supplied by a client is ever opened by the app.
 @MainActor private final class AgentTransfers {
     static let shared = AgentTransfers()
+    private var previews: [String: (request: Data, revisions: [String: String], expires: Date)] = [:]
+
+    /// Private socket clients must preview destructive or bulk task mutations.
+    /// In-app edits and the existing add-many workflow don't pass this gate.
+    func preview(_ input: AgentRequest, projection: Projection, token: String?) throws -> AgentResponse? {
+        if projection.eventIDs.contains(input.requestID) { return nil }
+        let plan = try Commands.prepare(input, projection: projection, actor: "preview")
+        guard let event = plan.event else { return plan.response }
+        var request = input
+        request.requestID = ""
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(request)
+        var ids = Set(event.changes.map(\.entity))
+        if input.command == "task.trash" || input.fields["action"]?.string == "trash" {
+            for id in Array(ids) {
+                ids.formUnion(Structure.descendants(of: id, in: projection).map(\.id))
+            }
+        }
+        let rows = ids.sorted().compactMap { projection.records[$0] }
+        let revisions = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.revision) })
+        previews = previews.filter { $0.value.expires > Date() }
+        if let token, let previous = previews.removeValue(forKey: token),
+           previous.request == data, previous.revisions == revisions { return nil }
+        if previews.count >= 128 { previews.removeAll() }
+        let next = UUID().uuidString
+        previews[next] = (data, revisions, Date().addingTimeInterval(300))
+        let brief = rows.map { row in
+            Record(id: row.id, kind: row.kind, fields: ["title": .string(String(row.title.prefix(128))),
+                   "due": .date(row.due), "completed": .flag(row.completed)], revision: row.revision)
+        }
+        return AgentResponse(ok: false, message: "此操作将影响 \(rows.count) 项任务，请预览后确认。",
+                             records: brief, eventID: next, errorCode: "confirmation_required")
+    }
+
     var uploads: [String: (data: Data, expires: Date)] = [:]
     func append(_ request: AgentRequest) throws -> AgentResponse {
         uploads = uploads.filter { $0.value.expires > Date() }
@@ -44,6 +79,7 @@ extension DaylineStore {
             return AgentResponse(message: String(decoding: try JSONEncoder().encode(info), as: UTF8.self))
         }
         #endif
+        if request.command.hasPrefix("ledger.") { return LedgerCommands.run(request) }
         let transfer = AgentTransfers.shared
         if request.command == "image.chunk" { return try transfer.append(request) }
         let allowed: Set<String> = ["status", "history.list", "event.undo", "list.list", "list.add", "list.update", "trash.list",
@@ -58,6 +94,13 @@ extension DaylineStore {
         }
         guard allowed.contains(request.command), removed.isDisjoint(with: request.fields.keys) else {
             throw CommandError("unsupported", "此命令或字段不在个人版范围内。")
+        }
+        if ["task.trash", "task.batch", "task.reschedule"].contains(request.command) {
+            var change = request
+            let token = change.fields.removeValue(forKey: "confirmation")?.string
+            try reload()
+            if let preview = try transfer.preview(change, projection: projection, token: token) { return preview }
+            return try execute(change, fromAgent: true)
         }
         if request.command == "image.append" || request.command == "image.read" {
             try reload()

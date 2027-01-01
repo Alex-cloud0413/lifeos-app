@@ -2,7 +2,7 @@ import Foundation
 import DaylineCore
 
 let help = """
-Life · OS 个人版 · 本地任务与日历
+Life · OS 个人版 · 本地任务、日历与记账
 
 lifeos status
 lifeos tasks [--list ID] [--view all|inbox|today|completed|trash] [--search TEXT]
@@ -13,9 +13,10 @@ lifeos update ID [--title TEXT] [--notes TEXT] [--due DATE|none] [--end DATE|non
                  [--reminder due|DATE|none] [--repeat daily|weekdays|weekends|weekly|monthly|yearly|custom|afterCompletion|none]
                  [--interval DAYS] [--until DATE] [--count N] [--scope this|future]
                  [--pinned true|false] [--parent ID|none] [--revision REVISION]
-lifeos duplicate ID | complete ID | reopen ID | trash ID | restore ID
+lifeos duplicate ID | complete ID | reopen ID | trash ID [--confirm TOKEN] | restore ID
 lifeos add-many < tasks.json    # 输入 task.add 字段对象数组
 lifeos attach ID IMAGE_PATH | image ID INDEX OUTPUT_PATH   # 图片从 1 开始编号
+\(LedgerArguments.usage)
 lifeos rpc < request.json
 通用参数 --request-id ID、--socket PATH。日期使用本机时区或带时区的 ISO 8601。
 首次在 Mac 设置里启用本地 Agent。以后默认按应用标识在后台唤起。
@@ -94,7 +95,11 @@ func run() throws -> AgentResponse? {
             opts[arg] = args.removeFirst()
         } else { positions.append(arg) }
     }
-    let allowed: Set<String> = ["--view","--list","--search","--title","--notes","--due","--end","--parent","--repeat","--revision",
+    if command == "ledger" {
+        let request = try LedgerArguments.request(positions, options: opts, requestID: opts["--request-id"] ?? UUID().uuidString)
+        return try send(request, path: opts["--socket"])
+    }
+    let allowed: Set<String> = ["--confirm","--view","--list","--search","--title","--notes","--due","--end","--parent","--repeat","--revision",
                                 "--request-id","--socket","--color","--pinned","--limit","--offset","--reminder","--scope","--interval","--count","--until"]
     for key in opts.keys where !allowed.contains(key) { throw CommandError("unknown_option", "未知选项 \(key)") }
     let path = opts["--socket"]
@@ -113,6 +118,10 @@ func run() throws -> AgentResponse? {
                  "undo":"event.undo", "link":"task.get", "attach":"image.append", "image":"image.read"]
     guard let operation = names[command] else { throw CommandError("unknown_command", "运行 lifeos help 查看用法。") }
     var request = AgentRequest(command: operation, requestID: requestID, expectedRevision: opts["--revision"])
+    if let proof = opts["--confirm"] {
+        guard command == "trash" else { throw CommandError("unknown_option", "此命令不接受确认令牌。") }
+        request.fields["confirmation"] = .string(proof)
+    }
     if ["attach","image"].contains(command) { return try transfer(command, positions, request, path) }
     if ["get","update","update-list","complete","reopen","trash","restore","duplicate","undo","link"].contains(command) {
         guard positions.count == 1 else { throw CommandError("missing_id", "需要一个完整 ID。") }

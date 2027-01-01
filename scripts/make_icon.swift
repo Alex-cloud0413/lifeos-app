@@ -6,7 +6,7 @@ let folder = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 var images: [[String: String]] = []
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
-// Keep the colors and angles in sync with Check.svg and DaylineMark.
+// Keep the colors and angles in sync with GradientRing.png and DaylineMark.
 func rgb(_ hex: Int) -> CGColor {
     let rgb = [16, 8, 0].map { CGFloat((hex >> $0) & 255) / 255 }
     return CGColor(colorSpace: space, components: rgb + [1])!
@@ -34,31 +34,42 @@ func tilePath() -> CGPath {
     return path
 }
 
-func draw(_ c: CGContext, mac: Bool, pixels: Int) {
+func draw(_ c: CGContext, mac: Bool, pixels: Int, layer: Bool = false) {
     let unit = CGFloat(pixels) / (mac ? 256 : 206)
     c.translateBy(x: 0, y: CGFloat(pixels))
     c.scaleBy(x: unit, y: -unit)
     if !mac { c.translateBy(x: -25, y: -25) }
     let tile = mac ? tilePath() : CGPath(rect: CGRect(x: 24, y: 24, width: 208, height: 208), transform: nil)
-    c.addPath(tile)
-    c.setFillColor(white)
-    c.fillPath()
-
-    // Clip the ring once. Each successive wedge covers the previous one up
-    // to its radial cut, so even a 16-pixel icon has no white seams.
+    if !layer {
+        c.addPath(tile)
+        c.setFillColor(white)
+        c.fillPath()
+    }
+    // Original 2.0 ring and check paths. Each colour keeps a solid interval.
     let center = CGPoint(x: 128.25, y: 128.25)
     let ring = CGMutablePath()
     ring.addArc(center: center, radius: 62.85, startAngle: 0, endAngle: 1.5 * .pi, clockwise: false)
     c.saveGState()
     c.addPath(ring.copy(strokingWithWidth: 15.8, lineCap: .butt, lineJoin: .round, miterLimit: 2))
     c.clip()
-    c.setFillColor(red)
-    c.fill(CGRect(x: 0, y: 0, width: 256, height: 256))
-    for (angle, color): (CGFloat, CGColor) in [(210, yellow), (155, green), (45, blue)] {
+    let stops: [(CGFloat, CGColor)] = [(0,blue), (20,blue), (70,green), (130,green),
+                                      (180,yellow), (188,yellow), (232,red), (270,red)]
+    for (left, right) in zip(stops, stops.dropFirst()) {
+        // Slight overlap prevents subpixel seams. Each stop boundary shares the same colour.
+        let a = left.0 * .pi / 180
+        let b = right.0 * .pi / 180
+        func point(_ t: CGFloat) -> CGPoint {
+            CGPoint(x: center.x + 62.85 * cos(t), y: center.y + 62.85 * sin(t))
+        }
+        c.saveGState()
         c.move(to: center)
-        c.addArc(center: center, radius: 80, startAngle: -0.1, endAngle: angle * .pi / 180, clockwise: false)
-        c.setFillColor(color)
-        c.fillPath()
+        c.addArc(center: center, radius: 80, startAngle:a - 0.02, endAngle:b + 0.02, clockwise:false)
+        c.closePath()
+        c.clip()
+        let g = CGGradient(colorsSpace:space, colors:[left.1, right.1] as CFArray, locations:[0,1])!
+        c.drawLinearGradient(g, start:point(a), end:point(b),
+                             options:[.drawsBeforeStartLocation,.drawsAfterEndLocation])
+        c.restoreGState()
     }
     c.restoreGState()
 
@@ -93,3 +104,10 @@ try render(1024, name: "ios-1024.png")
 images.append(["idiom":"universal", "platform":"ios", "size":"1024x1024", "filename":"ios-1024.png"])
 let manifest: [String: Any] = ["images": images, "info": ["author":"xcode", "version":1]]
 try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys]).write(to: folder.appendingPathComponent("Contents.json"))
+
+if CommandLine.arguments.count > 2 {
+    let c = CGContext(data:nil,width:1024,height:1024,bitsPerComponent:8,bytesPerRow:0,space:space,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+    draw(c,mac:false,pixels:1024,layer:true)
+    let rep = NSBitmapImageRep(cgImage:c.makeImage()!)
+    try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:CommandLine.arguments[2]))
+}

@@ -73,10 +73,8 @@ struct SettingsView: View {
                     if store.pendingImages > 0 { LabeledContent("待上传原图", value: "\(store.pendingImages) 张") }
                     if let date = store.lastImport { LabeledContent("最近下载", value: Labels.date(date, allDay: false)) }
                     if let date = store.lastExport { LabeledContent("最近上传", value: Labels.date(date, allDay: false)) }
-                    if store.cloudEnabled {
-                        Text("任务储存在你自己的 iCloud 私有数据库中。每台设备保留离线副本，联网后由系统同步。新安装的设备首次打开 App 后才开始接收数据。").font(.caption).foregroundStyle(.secondary)
-                    } else {
-                        Text("这是本机预览版本，当前任务只在这台设备上保存。iCloud 版本使用独立任务库，可通过下方备份导入。").font(.caption).foregroundStyle(Color.ink)
+                    if !store.cloudEnabled {
+                        Text("预览数据仅保存在本机").font(.caption).foregroundStyle(.secondary)
                     }
                     Button("检查 iCloud 状态") {
                         store.requestCloudChanges()
@@ -88,15 +86,15 @@ struct SettingsView: View {
                 Section("本地 Agent") {
                     Text(store.agentStatus)
                     HStack { Button("启用连接") { confirmingAgent = true }; Button("关闭连接") { store.stopAgent() } }
-                    Text("本地 Agent 可读取和修改全部 Life · OS 任务。连接仅供这台 Mac 的当前用户使用。再次使用 CLI 时可自动唤起 App。").font(.caption).foregroundStyle(.secondary)
+                    Text("本地 Agent 可读取和修改全部 Life · OS 任务与账目。连接仅供这台 Mac 的当前用户使用。再次使用 CLI 时可自动唤起 App。").font(.caption).foregroundStyle(.secondary)
                     Text("你选择的 Agent 可能把读取的内容发送给它的 AI 服务。仅在信任该工具时启用连接。").font(.caption).foregroundStyle(.secondary)
                     Text("lifeos-personal status\nlifeos-personal tasks --view today").font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                 }
                 #endif
-                Section("备份与恢复") {
+                Section("任务备份与恢复") {
                     LabeledContent("任务数", value: "\(store.projection.tasks.count)")
                     LabeledContent("操作记录", value: "\(store.projection.eventIDs.count)")
-                    Button(preparing ? "正在准备原图…" : "导出完整备份…") {
+                    Button(preparing ? "正在准备原图…" : "导出任务备份…") {
                         preparing = true
                         Task {
                             defer { preparing = false }
@@ -104,14 +102,13 @@ struct SettingsView: View {
                             catch { message = error.localizedDescription }
                         }
                     }.disabled(preparing)
-                    Button("合并导入备份…") { importing = true }
-                    Text("备份包含清单、任务、原图和完整操作记录，可能包含已删除内容。导入会合并并去重，不会清空现有资料。可以将备份保存在 iCloud 云盘。").font(.caption).foregroundStyle(.secondary)
+                    Button("合并导入任务备份…") { importing = true }
+                    Text("备份含原图与完整操作记录，可能含已删除内容。导入时合并去重，保留现有资料。").font(.caption).foregroundStyle(.secondary)
                 }
                 Section {
                     Button("隐私与数据") { showingPrivacy = true }
                     Link("支持与反馈", destination: ProductLinks.support)
                     Text("Life · OS \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").font(.caption)
-                    Text("免费使用 · 无广告 · 无内购").font(.caption).foregroundStyle(.secondary)
                 }
             }.formStyle(.grouped).paperSurface().navigationTitle("设置")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
@@ -122,14 +119,14 @@ struct SettingsView: View {
                         let count = try store.importArchive(Data(contentsOf: url)); message = "已合并 \(count) 条新操作记录。"
                     } catch { message = error.localizedDescription }
                 }
-                .alert("备份与恢复", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("好") { message = nil } } message: { Text(message ?? "") }
+                .alert("任务备份与恢复", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("好") { message = nil } } message: { Text(message ?? "") }
                 .sheet(isPresented: $showingPrivacy) { PrivacyView() }
                 #if os(macOS)
                 .alert("启用本地 Agent 连接？", isPresented: $confirmingAgent) {
                     Button("取消", role: .cancel) { }
                     Button("启用连接") { store.startAgent() }
                 } message: {
-                    Text("这台 Mac 当前用户下的本地程序将能读取和修改全部任务与备注。你选择的 Agent 可能把内容传给它的 AI 服务；可以随时在设置中关闭连接。")
+                    Text("这台 Mac 当前用户下的本地程序将能读取和修改全部任务、账目与备注。你选择的 Agent 可能把内容传给它的 AI 服务；可以随时在设置中关闭连接。")
                 }
                 #endif
         }.frame(idealWidth: 560, idealHeight: 680)

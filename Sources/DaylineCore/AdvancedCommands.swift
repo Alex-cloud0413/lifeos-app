@@ -171,6 +171,7 @@ public enum AdvancedCommands {
                 for key in ["completed", "trashed", "createdAt"] { editable.removeValue(forKey: key) }
                 try Commands.validateTask(editable, combined: fields, id: mapping[item.id]!, p: working, calendar: calendar)
                 if let due = fields["due"]?.date { fields["originalDue"] = .date(due) }
+                if fields["recurrence"]?.string ?? "none" != "none" { fields["reviewTracking"] = .date(calendar.startOfDay(for: now)) }
                 let change = Change(entity: mapping[item.id]!, fields: fields); changes.append(change)
                 working.apply(ChangeEvent(id: "\(q.requestID)/copy/\(index)", actor: actor, clock: working.clock + 1, changes: [change]))
             }

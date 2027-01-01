@@ -43,7 +43,7 @@ struct HistoryView: View {
             .alert("撤回这次修改？", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
                 Button("取消", role: .cancel) { selected = nil }
                 Button("撤回") { if let selected { store.perform("event.undo", id: selected.id) }; selected = nil }
-            } message: { Text("原始历史会保留。如果相关内容之后又被修改，系统会拒绝撤回，避免覆盖后续工作。") }
+            } message: { Text("保留原始记录。若内容已有后续修改，则无法撤回。") }
     }
     private func label(_ key: String) -> String { ["title":"标题", "notes":"正文", "richNotes":"正文格式", "due":"日期", "end":"结束时间", "completed":"完成", "trashed":"回收站", "progress":"进度", "pinned":"置顶", "section":"分组", "itemType":"类型", "listID":"清单", "priority":"优先级", "rank":"排序", "tags":"标签"] [key] ?? key }
     private func describe(_ v: Value, key: String) -> String {

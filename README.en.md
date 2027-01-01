@@ -1,4 +1,4 @@
-# Life · OS 2.0 Personal Edition
+# Life · OS 3.0 Personal Edition
 
 [中文](README.md) · [Resume development](docs/resuming-development.md) · [Support](docs/support.md#english) · [Privacy](docs/privacy.md#english)
 
@@ -7,13 +7,13 @@ Manage lists, tasks and images on Mac and iPhone. The app opens to Today, includ
 - **Tasks** include an inbox, custom lists, one level of subtasks, checklists, repeating schedules and reminders. Insert multiple images into a rich-text description at once.
 - **Calendar** lets you drag tasks into day and week schedules. The year view shows task density by original planned date in blue and completions by actual completion date in green.
 - **Quick capture** works through ⌘⇧Space on Mac, Home Screen widgets and Shortcuts on iPhone, and the system share sheet for images on both platforms.
-- **Local agents** can use the optional Mac command-line interface. The app includes no AI service.
+- **Local agents** can use the optional Mac command-line interface. The interface now supports the ledger. Optional model-assisted reports and chat share settings across devices. See the [3.0 guide](docs/3.0.md).
 
-[Mac tasks](docs/previews/four-mac-tasks.png) · [Today on iPhone](docs/previews/four-phone.png) · [Year view](docs/previews/four-year-light.png) · [66 requirements](<Life · OS 需求确认稿.md>)
+[Mac tasks](docs/previews/four-mac-tasks.png) · [Today on iPhone](docs/previews/four-phone.png) · [Year view](docs/previews/four-year-light.png) · [3.0 requirements](docs/requirements-3.0.md) · [Original 66 requirements](<Life · OS 需求确认稿.md>)
 
 ## Local preview
 
-Use `main` for both platforms. To update an existing checkout, run `git switch main && git pull --ff-only origin main` after saving your work. For a fresh checkout, run the following commands in the directory where you want to keep the project.
+The `main` branch includes the Mac and iPhone apps, CLI and tests for 3.0.0 (build 35). To update an existing checkout, run `git switch main && git pull --ff-only origin main` after saving your work. For a fresh checkout, run the following commands in the directory where you want to keep the project.
 
 ```sh
 git clone --branch main https://github.com/Alex-cloud0413/lifeos-app.git

@@ -6,5 +6,5 @@ LIFEOS_APP_GROUP = group.com.yourname.LifeOS.Personal
 LIFEOS_URL_SCHEME = lifeos-personal
 
 // Keep simulator and unsigned preview builds separate from signed installs.
-LIFEOS_BUNDLE_ID[config=Preview] = com.example.LifeOS.Personal
-LIFEOS_URL_SCHEME[config=Preview] = lifeos-preview
+LIFEOS_BUNDLE_ID[config=Preview] = com.example.LifeOS.V3Preview
+LIFEOS_URL_SCHEME[config=Preview] = lifeos-v3-preview

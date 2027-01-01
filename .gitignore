@@ -31,6 +31,7 @@ __pycache__/
 # Private user data and local verification
 *.sqlite*
 *.store*
+*.lifeledger
 exports/
 backups/
 private/

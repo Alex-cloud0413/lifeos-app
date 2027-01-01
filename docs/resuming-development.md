@@ -1,6 +1,6 @@
 # 从 GitHub 恢复开发
 
-Life · OS 个人版 2.0 的 Mac 和 iPhone 工程都在 `main`。按本机是否已有仓库选择一种方式，然后运行测试并构建预览版。
+Life · OS 个人版 3.0 的 Mac 和 iPhone 工程都在 `main`。按本机是否已有仓库选择一种方式，然后运行测试并构建预览版。
 
 ## 首次获取源码
 
@@ -45,7 +45,7 @@ for key in CFBundleIdentifier LifeOSCloudContainer LifeOSAppGroup LifeOSURLSchem
 done
 ```
 
-前五个值依次对应模板中的 Team、Bundle ID、CloudKit 容器、App Group 和 URL Scheme。最后一项是 CloudKit 环境，2.0.0（Build 27）的真机验收使用 Development。使用原 Apple 开发者账号重新签名，详见[云端开发与验证](../README.md#云端开发)。本机配置和命令输出请勿提交到公开仓库。
+前五个值依次对应模板中的 Team、Bundle ID、CloudKit 容器、App Group 和 URL Scheme。最后一项是 CloudKit 环境，3.0.0（Build 35）的真机验收使用 Development。使用原 Apple 开发者账号重新签名，详见[云端开发与验证](../README.md#云端开发)。本机配置和命令输出请勿提交到公开仓库。
 
 ## 源码之外的内容
 

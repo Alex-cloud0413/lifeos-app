@@ -38,14 +38,13 @@ struct DaylineMark: View {
                         startAngle: .zero, endAngle: .degrees(270), clockwise: false)
             var clipped = context
             clipped.clip(to: ring.strokedPath(.init(lineWidth: 15.8 * scale, lineCap: .butt)))
-            clipped.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.lifeRed))
-            for (angle, color): (Double, Color) in [(210, .lifeYellow), (155, .lifeGreen), (45, .ocean)] {
-                var wedge = Path()
-                wedge.move(to: center)
-                wedge.addArc(center: center, radius: 80 * scale, startAngle: .degrees(-5),
-                             endAngle: .degrees(angle), clockwise: false)
-                clipped.fill(wedge, with: .color(color))
-            }
+            let colors = Gradient(stops: [
+                .init(color: .ocean, location: 0), .init(color: .ocean, location: 20.0/360),
+                .init(color: .lifeGreen, location: 70.0/360), .init(color: .lifeGreen, location: 130.0/360),
+                .init(color: .lifeYellow, location: 180.0/360), .init(color: .lifeYellow, location: 188.0/360),
+                .init(color: .lifeRed, location: 232.0/360), .init(color: .lifeRed, location: 1)
+            ])
+            clipped.fill(Path(CGRect(origin:.zero, size:size)), with: .conicGradient(colors, center:center))
             var check = Path()
             check.move(to: point(101.65, 118.65))
             check.addLine(to: point(129.15, 141.45))

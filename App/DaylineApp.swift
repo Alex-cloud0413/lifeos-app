@@ -29,9 +29,14 @@ import CloudKit
     #endif
     @State private var store = DaylineStore.shared
     private var root: some View {
-        RootView().environment(store)
+        RootView().financeEnvironment().environment(store)
             .daylineTheme()
             .frame(minWidth: minimumWidth, minHeight: minimumHeight)
+            #if DAYLINE_LOCAL
+            .task { await DialogueSmoke.run() }
+            #elseif DEBUG && !targetEnvironment(simulator)
+            .task { await V3Acceptance.run() }
+            #endif
             #if DEBUG && !DAYLINE_LOCAL && !targetEnvironment(simulator)
             .task { await PersonalLatencyProbe.runIfRequested() }
             .task { await PersonalImageLatencyProbe.runIfRequested() }
@@ -41,15 +46,25 @@ import CloudKit
         #if os(macOS)
         Window("Life · OS", id: "main") {
             root
+                // Keep a compact native toolbar even when the navigation stack
+                // has no back button, so pushing a detail never resizes the rail.
+                .toolbar { ToolbarItem(placement: .automatic) { Spacer() } }
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .onAppear {
                     if store.cloudEnabled { NSApplication.shared.registerForRemoteNotifications() }
+                    #if DAYLINE_LOCAL
+                    if let style = ProcessInfo.processInfo.environment["LIFEOS_PREVIEW_APPEARANCE"],
+                       ["light", "dark"].contains(style) {
+                        NSApplication.shared.appearance = NSAppearance(named: style == "light" ? .aqua : .darkAqua)
+                    }
+                    #endif
                     QuickCaptureController.shared.start()
                     MacImageInbox.shared.start(store: store)
                 }
                 .onChange(of: store.projection.clock) { _, _ in MacImageInbox.shared.refresh(store: store) }
         }
         .defaultSize(width: 1360, height: 860)
+        .windowToolbarStyle(.unifiedCompact)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("全局快速添加") { QuickCaptureController.shared.show() }.keyboardShortcut(.space, modifiers: [.command, .shift])
@@ -68,8 +83,21 @@ import CloudKit
                 .task { await PersonalDeviceCheck.runIfRequested(store) }
                 #endif
         }
+        #if !DAYLINE_LOCAL
+        .backgroundTask(.appRefresh(ReviewStore.refreshID)) {
+            await DaylineApp.refreshReports()
+        }
+        #endif
         #endif
     }
+    #if os(iOS) && !DAYLINE_LOCAL
+    @MainActor private static func refreshReports() async {
+        let finance = FinanceRuntime.shared
+        if let context = finance.container?.mainContext {
+            await finance.reviews.backgroundRefresh(context)
+        }
+    }
+    #endif
     private var minimumWidth: CGFloat? {
         #if os(macOS)
         860

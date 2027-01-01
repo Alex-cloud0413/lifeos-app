@@ -6,7 +6,7 @@ public enum PersonalRollover {
     private static let metadata: Set<String> = [
         "originalDue", "completedAt", "repeatAnchor", "seriesID", "seriesSeed", "occurrence",
         "childTemplateID", "successorID", "skipped", "trashedAt", "bodyHead", "bodyBase",
-        "bodyConflicts", "overrideKeys"
+        "bodyConflicts", "overrideKeys", "reviewSlots", "reviewGapEnd", "reviewTracking"
     ]
 
     static func stripMetadata(_ fields: inout [String: Value]) {
@@ -61,7 +61,8 @@ public enum PersonalRollover {
 
     /// For long gaps skip intervening occurrences instead of inserting a backlog.
     /// Advancing by civil days preserves local clock times across DST transitions.
-    private static func nextSlot(_ template: Record, completed: Bool, now: Date, calendar: Calendar) -> Slot? {
+    private static func nextSlot(_ template: Record, completed: Bool, now: Date, calendar: Calendar,
+                                 missed: inout [Date]) -> Slot? {
         guard let due = template.due, template.recurrence != "none" else { return nil }
         let useCompletion = template.recurrence == "afterCompletion"
         guard !useCompletion || completed else { return nil }
@@ -78,6 +79,7 @@ public enum PersonalRollover {
             candidate = next
             if let end = template.repeatUntil, calendar.startOfDay(for: next) > calendar.startOfDay(for: end) { return nil }
             index += 1
+            if !completed && candidate < today { missed.append(candidate) }
         } while !completed && candidate < today
         let key = useCompletion ? "completion-\(index)" : DateCodec.format(candidate)
         return Slot(due: candidate, index: index, anchor: anchor, series: series, id: series + "@" + key)
@@ -93,6 +95,7 @@ public enum PersonalRollover {
         fields["createdAt"] = .date(now)
         fields["status"] = .string("todo")
         fields["seriesSeed"] = .flag(true)
+        if task.recurrence != "none" { fields["reviewTracking"] = .date(calendar.startOfDay(for: now)) }
 
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: old),
                                             to: calendar.startOfDay(for: new)).day ?? 0
@@ -115,9 +118,19 @@ public enum PersonalRollover {
                                                   now: Date, calendar: Calendar, changes: inout [Change],
                                                   nextParent: String? = nil) -> String? {
         let template = seriesTemplate(task)
-        guard let old = template.due,
-              let slot = nextSlot(template, completed: completed, now: now, calendar: calendar)
-        else { return nil }
+        guard let old = template.due else { return nil }
+        var missed: [Date] = []
+        let successor = nextSlot(template, completed: completed, now: now, calendar: calendar, missed: &missed)
+        if !completed {
+            // Store the exact elapsed slots while advancing. A 2.x series may have
+            // crossed untracked days before this upgrade. Do not reconstruct them.
+            let trackedFrom = task["reviewTracking"].date ?? calendar.startOfDay(for: now)
+            let captured = missed.filter { $0 >= trackedFrom }
+            var fields: [String: Value] = ["skipped": .flag(true), "reviewSlots": .strings(captured.map(DateCodec.format))]
+            if captured.count != missed.count { fields["reviewGapEnd"] = .date(trackedFrom) }
+            changes.append(Change(entity: task.id, fields: fields))
+        }
+        guard let slot = successor else { return nil }
         if p.records[slot.id] == nil {
             var fields = freshFields(template, from: old, to: slot.due, now: now, calendar: calendar)
             fields["seriesID"] = .string(slot.series)
@@ -170,7 +183,6 @@ public enum PersonalRollover {
             }
             guard let due = task.due, due < today else { continue }
             if template.recurrence != "none" && template.recurrence != "afterCompletion" {
-                changes.append(Change(entity: task.id, fields: ["skipped": .flag(true)]))
                 advancedParents[task.id] = advance(task, in: p, completed: false, now: now, calendar: calendar,
                                                     changes: &changes, nextParent: newParent)
             } else {

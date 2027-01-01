@@ -102,6 +102,7 @@ public enum Commands {
             if request.fields["listID"] == nil, let parent = fields["parentID"]?.string, let r = p.records[parent] { fields["listID"] = .string(r.listID) }
             try validateTask(request.fields, combined: fields, id: id, p: p, calendar: calendar)
             if let due = fields["due"]?.date { fields["originalDue"] = .date(due) }
+            if fields["recurrence"] != .string("none") { fields["reviewTracking"] = .date(calendar.startOfDay(for: now)) }
             if fields["notes"] != nil || fields["richNotes"] != nil { fields["bodyHead"] = .string(request.requestID) }
             changes = [Change(entity: id, fields: fields)]; resultIDs = [id]
         case "task.update":
@@ -119,6 +120,7 @@ public enum Commands {
             try validateTask(patch, combined: combined, id: r.id, p: p, calendar: calendar)
             if patch.allSatisfy({ r[$0.key] == $0.value }) { return result([r]) }
             PersonalRollover.prepareEdit(&patch, task: r, currentOnly: scope == .string("this"), revision: request.requestID)
+            if patch["recurrence"] != nil { patch["reviewTracking"] = .date(calendar.startOfDay(for: now)) }
             if let expectedBodyHead, patch["bodyHead"] != nil { patch["bodyBase"] = .string(expectedBodyHead) }
             changes = [Change(entity: r.id, fields: patch)]; resultIDs = [r.id]
             if let project = patch["listID"]?.string, project != r.listID {

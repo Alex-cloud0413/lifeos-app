@@ -145,7 +145,18 @@ public struct Projection: Sendable {
             // must not overwrite an edit or completion already made on that successor.
             if change.fields["seriesSeed"]?.flag == true && !r.title.isEmpty { continue }
             r.retainConflictingBody(for: change.fields)
+            // A shorter catch-up on a second device must not erase observed
+            // occurrences from a longer gap. Undo still clears with .null.
+            let earlierSlots = r["reviewSlots"].strings
             r.fields.merge(change.fields) { _, new in new }; r.revision = event.id
+            if let incoming = change.fields["reviewSlots"]?.strings, let earlierSlots, incoming != earlierSlots {
+                r.fields["reviewSlots"] = .strings(Set(earlierSlots).union(incoming).sorted())
+            }
+            if change.fields["skipped"] == .flag(true), change.fields["reviewSlots"] == nil {
+                // 2.x did not retain intermediate slots. Limit uncertainty to
+                // the observed gap, even if a finite series had no successor.
+                r.fields["reviewGapEnd"] = .date(event.createdAt)
+            }
             records[r.id] = r
             for key in change.fields.keys { fieldRevisions[r.id, default: [:]][key] = event.id }
         }

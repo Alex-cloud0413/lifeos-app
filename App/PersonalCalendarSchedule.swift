@@ -70,9 +70,11 @@ struct PersonalCalendarSchedule: View {
             Text(droppingInTray ? "移出排期" : "待安排").font(.caption).foregroundStyle(.secondary).fixedSize()
             if undated.isEmpty || droppingInTray {
                 Spacer(minLength: 0)
+                #if os(macOS)
                 if !droppingInTray {
                     Text("拖到这里取消排期").font(.caption2).foregroundStyle(.tertiary)
                 }
+                #endif
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 7) {

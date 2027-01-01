@@ -2,7 +2,10 @@ import SwiftUI
 
 struct CalendarPlanner: View {
     @Environment(DaylineStore.self) private var store
-    @Binding var selectedTask: String?
+    let selectedTask: String?
+    let selectTask: (String) -> Void
+    // Supplied by the all-tasks query, which already removes notes, hidden
+    // tasks and archived lists. Do not walk the hierarchy again on redraw.
     let tasks: [Record]
 
     @State private var focusDate = Date()
@@ -29,7 +32,13 @@ struct CalendarPlanner: View {
     private var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = .autoupdatingCurrent
+        #if os(iOS)
+        // The year overview always runs Sunday–Saturday. Leave the saved
+        // week preference untouched when opening a day from a thumbnail.
+        value.firstWeekday = display == "year" ? 1 : firstWeekday
+        #else
         value.firstWeekday = firstWeekday
+        #endif
         return value
     }
     private var year: Int { calendar.component(.year, from: focusDate) }
@@ -50,27 +59,23 @@ struct CalendarPlanner: View {
         }
         return "\(year)年\(calendar.component(.month, from: focusDate))月"
     }
-    private var visibleTasks: [Record] {
-        tasks.filter { !$0.isNote && !store.projection.isHidden($0) && store.projection.records[$0.listID]?.archived != true }
-    }
 
     var body: some View {
-        let items = visibleTasks
         VStack(spacing: 0) {
             controls
             Divider()
             if display == "year" {
-                PersonalCalendarYear(year: year, calendar: calendar, tasks: items) { selectedTask = $0 } openDay: { date in
+                PersonalCalendarYear(year: year, calendar: calendar, tasks: tasks, select: selectTask) { date in
                     focusDate = date
                     display = "day"
                 }
             } else {
                 PersonalCalendarSchedule(
                     days: visibleDays, calendar: calendar,
-                    tasks: items.filter { showCompleted || !$0.completed },
+                    tasks: tasks.filter { showCompleted || !$0.completed },
                     showNow: showNow, showAllDay: showAllDay, showLunar: showLunar, showHolidays: showHolidays,
                     selectedID: selectedTask, todayTrigger: todayTrigger,
-                    tint: tint, select: { selectedTask = $0 },
+                    tint: tint, select: selectTask,
                     goToDay: { focusDate = $0; display = "day" },
                     move: move
                 )
@@ -120,7 +125,12 @@ struct CalendarPlanner: View {
     private var periodButton: some View {
         Button { showDatePicker.toggle() } label: {
             HStack(spacing: 6) {
-                Text(verbatim: period).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                Text(verbatim: period).font(.headline).minimumScaleFactor(0.8)
+                    #if os(iOS)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                    #else
+                    .lineLimit(1)
+                    #endif
                 Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
             }
         }
@@ -167,9 +177,15 @@ struct CalendarPlanner: View {
 
     private var settings: some View {
         Menu {
-            Picker("每周起始日", selection: $firstWeekday) {
+            Picker(selection: $firstWeekday) {
                 Text("周一").tag(2)
                 Text("周日").tag(1)
+            } label: {
+                #if os(iOS)
+                Text("周视图起始日")
+                #else
+                Text("每周起始日")
+                #endif
             }
             Section("日与周") {
                 Toggle("当前时间线", isOn: $showNow)

@@ -6,8 +6,11 @@ LIFEOS_APP_GROUP = group.$(LIFEOS_BUNDLE_ID)
 LIFEOS_URL_SCHEME = lifeos-personal
 LIFEOS_CLOUD_ENVIRONMENT = Development
 LIFEOS_PUSH_ENVIRONMENT = development
-LIFEOS_VERSION = 2.0.0
-LIFEOS_BUILD = 27
+// Isolate the preview build and UI tests from the signed app.
+LIFEOS_BUNDLE_ID[config=Preview] = com.example.LifeOS.V3Preview
+LIFEOS_URL_SCHEME[config=Preview] = lifeos-v3-preview
+LIFEOS_VERSION = 3.0.0
+LIFEOS_BUILD = 35
 
 #include? "Local.xcconfig"
 

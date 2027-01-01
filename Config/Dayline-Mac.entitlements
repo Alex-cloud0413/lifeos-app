@@ -9,4 +9,6 @@
 <key>com.apple.developer.icloud-services</key><array><string>CloudKit</string></array>
 <key>com.apple.developer.icloud-container-environment</key><string>$(LIFEOS_CLOUD_ENVIRONMENT)</string>
 <key>com.apple.developer.aps-environment</key><string>$(LIFEOS_PUSH_ENVIRONMENT)</string>
+<key>keychain-access-groups</key>
+	<array><string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string></array>
 </dict></plist>

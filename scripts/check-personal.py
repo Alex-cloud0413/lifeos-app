@@ -77,7 +77,10 @@ def check(path):
     rev=call('get',test)['records'][0]['revision']
     call('update',test,'--revision',rev,'--title','晚饭后散步')
     call('update',test,'--revision',rev,'--title','覆盖',expect=False)
-    call('trash',test); call('restore',test)
+    pending=call('trash',test,expect=False)
+    assert pending['errorCode']=='confirmation_required' and not get(test)['trashed']
+    call('trash',test,'--confirm',pending['eventID'])
+    call('restore',test)
     assert get(test)['title']=='晚饭后散步'
     assert len(call('tasks','--view','today')['records'])==7
     print('PASS  清单、任务读写、时间段、重复、版本冲突和删除恢复')
@@ -93,7 +96,7 @@ def check_simulator(path, env, udid):
         raise RuntimeError('请指定已启动的专用模拟器 Life OS Preview 的 UDID。')
     product=ROOT/'build/ios/Build/Products/Preview-iphonesimulator/Dayline.app'
     bundle=plistlib.loads((product/'Info.plist').read_bytes())['CFBundleIdentifier']
-    if bundle!='com.example.LifeOS.Personal':
+    if bundle not in {'com.example.LifeOS.V3Preview', 'com.example.LifeOS.Personal'}:
         raise RuntimeError('只允许测试默认 Preview 包。')
     def wait_archive(directory):
         archive=directory/'roundtrip.json'

@@ -125,7 +125,7 @@ struct PersonalCalendarYear: View {
                     let width = max(14, (geometry.size.width + 3) / CGFloat(weeks) - 3)
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 3) {
+                            weekColumns {
                                 ForEach(0..<weeks, id: \.self) { index in
                                     let first = calendar.date(byAdding: .day, value: index * 7, to: start) ?? start
                                     VStack(spacing: 3) {
@@ -153,6 +153,15 @@ struct PersonalCalendarYear: View {
             .font(.system(size: 10)).foregroundStyle(.secondary)
             .frame(height: 135)
         }
+    }
+
+    @ViewBuilder private func weekColumns<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        #if os(iOS)
+        // Only build the weeks visible in the narrow horizontal viewport.
+        LazyHStack(spacing: 3, content: content)
+        #else
+        HStack(spacing: 3, content: content)
+        #endif
     }
 
     private func dayButton(_ date: Date, count: Int, completed: Bool, height: CGFloat) -> some View {
