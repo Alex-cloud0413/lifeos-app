@@ -24,9 +24,15 @@ struct PrivacyView: View {
                     Text("授权后，相关任务文字与日期、账目、财务资料、对话、原则和偏好可以发往选定的模型服务。默认不发送任务图片。密钥通过 iCloud 钥匙串同步。关闭授权可停止后续请求。")
                     Text("删除对话会同步删除聊天记录。已记住的偏好和原则保留在「复盘 → 关于我」，可单独删除。")
                 }
-                Section("本地 Agent 与主动分享") {
+                Section("外币汇率") {
+                    Text("查询汇率时，应用按币种向 fxapi.app 或 api.frankfurter.dev 发送请求，可能包含汇率日期。不会发送金额、分类或备注。")
+                }
+                Section("主动分享") {
+                    #if os(macOS)
                     Text("Mac 的本地 Agent 连接默认关闭。启用后，同一 Mac 登录用户下的本地程序可通过接口读取和修改任务与账目。你可以随时关闭连接。")
-                    Text("你选择的 Agent、导出的备份或主动提交的反馈可能把内容传至相应服务，请自行决定提供哪些内容。已被这些工具读取的内容不会因关闭连接而撤回。")
+                    #endif
+                    Text("导出备份或主动提交反馈时，请先核对内容及接收方。")
+                    Link("完整隐私政策", destination: ProductLinks.privacy)
                 }
             }
             .formStyle(.grouped).paperSurface().navigationTitle("隐私与数据")

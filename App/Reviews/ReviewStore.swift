@@ -27,7 +27,7 @@ private actor LedgerHistoryReader {
 
 @MainActor
 final class ReviewStore: ObservableObject {
-    static let refreshID = "com.gaoyiming.LifeOS.Personal.review"
+    static let refreshID = (Bundle.main.bundleIdentifier ?? "com.example.LifeOS.Personal") + ".review"
     @Published private(set) var archive = ReviewArchive()
     @Published private(set) var ledger = LedgerSnapshot(records: [], subscriptions: [])
     @Published private(set) var visible: [ReviewJob] = []
@@ -49,6 +49,8 @@ final class ReviewStore: ObservableObject {
     #endif
     private var importing = false
     private var localCorrupt = false
+    private var checkedMoneyNoteHistory = false
+    private var legacyReadIssue = false
     private var ledgerReady = false
     private var session = UUID()
     private var preview: Bool {
@@ -170,6 +172,8 @@ final class ReviewStore: ObservableObject {
         archive = ReviewArchive()
         visible = []
         localCorrupt = false
+        checkedMoneyNoteHistory = false
+        legacyReadIssue = false
         busy = false
         if let context { cloud = nil; attach(context) }
     }
@@ -455,6 +459,14 @@ final class ReviewStore: ObservableObject {
                                 return
                             }
                         }
+                        if MoneyNoteUpgrade.active {
+                            do {
+                                archive.merge(try MoneyNoteUpgrade.localHistory(account: name, support: .applicationSupportDirectory))
+                            } catch {
+                                // Leave the source untouched. A clean copy can still be available in iCloud.
+                                legacyReadIssue = true
+                            }
+                        }
                     }
                     if FileManager.default.fileExists(atPath: pendingImport.path) {
                         archive.inherit(try readPending())
@@ -462,6 +474,15 @@ final class ReviewStore: ObservableObject {
                         try FileManager.default.removeItem(at: pendingImport)
                     }
                     rebuild()
+                    if MoneyNoteUpgrade.active && !checkedMoneyNoteHistory {
+                        let old = try await ReviewCloud.moneyNoteHistory(account: name)
+                        guard session == original, account == name, !Task.isCancelled else { return }
+                        archive.merge(old.archive)
+                        legacyReadIssue = legacyReadIssue || old.unreadable
+                        rebuild()
+                        if archive != ReviewArchive(), !persist() { return }
+                        checkedMoneyNoteHistory = true
+                    }
                     let remote = try await cloud.read(create: archive != ReviewArchive())
                     guard session == original else { return }
                     archive.merge(remote)
@@ -472,7 +493,7 @@ final class ReviewStore: ObservableObject {
                         try await cloud.upload(archive)
                     }
                     guard session == original else { return }
-                    status = nil
+                    status = legacyReadIssue ? "部分旧版复盘无法读取，已保留原始记录。" : nil
                     retryDelay = 8
                     retry?.cancel()
                     if enabled && approved && ledgerReady { try await runNext(cloud, session: original) }

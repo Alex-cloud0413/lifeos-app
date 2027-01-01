@@ -8,8 +8,12 @@ final class LocalZone: ReviewZoneStorage {
     let zone = CKRecordZone(zoneName: "isolated-review-tests")
     var values = [CKRecord.ID: CKRecord]()
     var revision = 0
+    var opens: [Bool] = []
     func identity() async throws -> String { "synthetic" }
-    func open(create: Bool) async throws -> Bool { create || !values.isEmpty }
+    func open(create: Bool) async throws -> Bool {
+        opens.append(create)
+        return create || !values.isEmpty
+    }
     func seed<T: Encodable>(_ value: T, name: String) async throws {
         let id = CKRecord.ID(recordName: name, zoneID: zone.zoneID)
         let record = CKRecord(recordType: "LifeOSReview", recordID: id)
@@ -37,7 +41,47 @@ final class LocalZone: ReviewZoneStorage {
 
 @MainActor
 struct ReviewCloudChecks {
+    static func moneyNoteHistory() async throws {
+        let zone = LocalZone()
+        let empty = try await ReviewCloud.moneyNoteHistory(account: "synthetic", source: zone)
+        precondition(empty.archive == ReviewArchive() && !empty.unreadable && zone.opens == [false])
+        func seed<T: Encodable>(_ value: T, _ name: String) throws {
+            let id = CKRecord.ID(recordName: name, zoneID: zone.zone.zoneID)
+            let record = CKRecord(recordType: "CD_TxRecord", recordID: id)
+            record["CD_note"] = try JSONEncoder().encode(value).base64EncodedString() as NSString
+            zone.values[id] = record
+        }
+        var profile = ReviewProfile()
+        profile.goal = "测试目标"
+        profile.changed = .now
+        profile.enabledAt = .now
+        profile.approvedReceivers = "sample"
+        profile.authorizationChanged = .now
+        let job = ReviewJob.report(.month, from: .now.addingTimeInterval(-86400), to: .now)
+        let rule = ReviewRule(text: "测试原则", changed: .now)
+        try seed(profile, "profile")
+        try seed(job, "job-" + reviewDigest(job.id))
+        try seed(rule, "rule-" + rule.id)
+        do {
+            _ = try await ReviewCloud.moneyNoteHistory(account: "other", source: zone)
+            fatalError("must not import another account")
+        } catch let error as CKError where error.code == .notAuthenticated {}
+        let (restored, unreadable) = try await ReviewCloud.moneyNoteHistory(account: "synthetic", source: zone)
+        precondition(!unreadable)
+        precondition(restored.profile.goal == profile.goal && restored.rules[rule.id] == rule)
+        precondition(restored.profile.enabledAt == nil && restored.profile.approvedReceivers == nil)
+        precondition(restored.jobs[job.id]?.state == .uncertain && restored.jobs[job.id]?.sourceOnly == true)
+        var retry = restored
+        try seed("invalid", "job-invalid")
+        let partial = try await ReviewCloud.moneyNoteHistory(account: "synthetic", source: zone)
+        precondition(partial.unreadable && partial.archive == restored)
+        retry.merge(partial.archive)
+        precondition(retry == restored && zone.revision == 0 && zone.opens == [false, false, false])
+        print("PASS: MoneyNote history read-only in the matching account, no approvals or resends")
+    }
+
     static func main() async throws {
+        try await moneyNoteHistory()
         try await profileRules()
         let zone = LocalZone()
         let phone = ReviewCloud(database: zone)

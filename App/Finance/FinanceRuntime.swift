@@ -4,8 +4,7 @@ import Combine
 import CoreData
 import CloudKit
 
-/// A different SQLite store from the task log. Both devices explicitly select
-/// the signed Life OS container, never MoneyNote's legacy production container.
+/// The task log and finance data live in separate SQLite stores.
 @MainActor final class FinanceRuntime: ObservableObject {
     static let shared = FinanceRuntime()
     let session = AppSession()
@@ -32,8 +31,14 @@ import CloudKit
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let schema = Schema([TxRecord.self, LedgerModel.self, CategoryModel.self, AccountModel.self,
                                  BudgetModel.self, SubscriptionModel.self, LedgerOperation.self, DialogueThread.self, DialogueMessage.self, FinanceImportReceipt.self])
-            let config = ModelConfiguration("Finance", schema: schema, url: folder.appendingPathComponent(file),
+            let config: ModelConfiguration
+            if MoneyNoteUpgrade.active {
+                config = MoneyNoteUpgrade.configuration(schema: schema, support: .applicationSupportDirectory,
+                                                        database: database)
+            } else {
+                config = ModelConfiguration("Finance", schema: schema, url: folder.appendingPathComponent(file),
                                             cloudKitDatabase: database)
+            }
             let loaded = try ModelContainer(for: schema, configurations: [config])
             loaded.mainContext.autosaveEnabled = false
             #if (os(macOS) || targetEnvironment(simulator)) && DAYLINE_LOCAL

@@ -1,0 +1,9 @@
+// iOS App Store upgrade of the existing ledger. Keep the private build separate.
+#include "AppStore.xcconfig"
+
+LIFEOS_BUNDLE_ID = com.gaoyiming.MoneyNote
+LIFEOS_CLOUD_CONTAINER = iCloud.com.gaoyiming.MoneyNote
+LIFEOS_APP_GROUP = group.com.gaoyiming.MoneyNote
+LIFEOS_URL_SCHEME = lifeos-moneynote
+LIFEOS_VERSION = 3.0.0
+LIFEOS_BUILD = 36

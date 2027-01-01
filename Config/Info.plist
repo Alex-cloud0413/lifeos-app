@@ -43,7 +43,7 @@
 	<true/>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.gaoyiming.LifeOS.Personal.review</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).review</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

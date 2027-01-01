@@ -1,6 +1,14 @@
-# Life · OS 2.0 个人版支持 / Support
+# Life · OS 3.0 支持 / Support
 
 [English](#english) · [隐私政策](privacy.md) · [工程与安装](../README.md)
+
+## 从轻账记更新
+
+iPhone 和 iPad 用户在原轻账记的 App Store 页面直接更新即可。原账本位于「记账」，预算和订阅可从账本设置进入。无需重复导入。暂时看不到以前的记录时，请先保留应用及原始数据，检查当前账本、月份、Apple 账户和 iCloud 同步状态，避免卸载或重复录入。
+
+「复盘」中的智能功能可选。进入「关于我 → 模型设置」配置服务，再核对授权范围。旧版授权不会自动覆盖新增的任务和对话。服务商可能收费，关闭智能复盘不影响任务、日历和记账。
+
+商店版与独立开发版使用不同的存储环境。只有使用同一应用标识、同一 iCloud 容器和环境的设备才能直接同步。
 
 ## 快速上手
 
@@ -27,6 +35,8 @@
 通过 [GitHub Issues](https://github.com/Alex-cloud0413/lifeos-app/issues) 联系 [Alex-cloud0413](https://github.com/Alex-cloud0413)。请提供应用版本、系统版本、操作步骤和预期结果。截图需遮挡私人信息。不要上传真实任务、图片、完整备份、账号或签名文件。涉及安全问题时参照[安全说明](../SECURITY.md)。
 
 ## English
+
+Updating from MoneyNote on the App Store keeps the existing ledger in 「记账」. Avoid uninstalling the app or reimporting the same records. Check the selected month, ledger, Apple Account and iCloud settings first. The Store and development versions use separate environments. AI features require an API key and explicit authorization. Provider charges may apply.
 
 Open Today (「今天」) to add a task due today in the inbox, or add it from a specific list. Tasks support one level of subtasks, checklists and inline images. The calendar has day, week and year views.
 

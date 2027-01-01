@@ -13,7 +13,7 @@ protocol ReviewZoneStorage {
 @MainActor
 private final class PrivateReviewZone: ReviewZoneStorage {
     let zone: CKRecordZone
-    init() { zone = CKRecordZone(zoneName: "LifeOSReviews.v3") }
+    init(zoneName: String = "LifeOSReviews.v3") { zone = CKRecordZone(zoneName: zoneName) }
 
     #if DEBUG && !DAYLINE_LOCAL && !targetEnvironment(simulator)
     init(probeID: UUID) {
@@ -99,9 +99,38 @@ final class ReviewCloud {
 
     func identity() async throws -> String { try await database.identity() }
 
-    private func apply(_ record: CKRecord) throws {
+    /// Read an upgrade or reinstall from the old private zone. No creation,
+    /// writes, claims or authorization transfer are allowed in this operation.
+    static func moneyNoteHistory(account: String, source: ReviewZoneStorage? = nil) async throws
+        -> (archive: ReviewArchive, unreadable: Bool) {
+        let zone = source ?? PrivateReviewZone(zoneName: "PersonalReviews.v1")
+        guard try await zone.identity() == account else { throw CKError(.notAuthenticated) }
+        guard try await zone.open(create: false) else { return (ReviewArchive(), false) }
+        let reader = ReviewCloud(database: zone)
+        var cursor: CKServerChangeToken?
+        var unreadable = false
+        while true {
+            try Task.checkCancellation()
+            let (changes, next, more) = try await zone.changes(since: cursor)
+            for record in changes {
+                // A malformed old payload must not block all subsequent syncs.
+                // Account and network errors still abort the import.
+                do { try reader.apply(record, field: "CD_note") }
+                catch is DecodingError { unreadable = true }
+                catch CocoaError.fileReadCorruptFile { unreadable = true }
+            }
+            if !more { break }
+            cursor = next
+        }
+        guard try await zone.identity() == account else { throw CKError(.notAuthenticated) }
+        var history = ReviewArchive()
+        history.inherit(reader.server)
+        return (history, unreadable)
+    }
+
+    private func apply(_ record: CKRecord, field: String = "payload") throws {
         let name = record.recordID.recordName
-        guard let encoded = record["payload"] as? String,
+        guard let encoded = record[field] as? String,
               let data = Data(base64Encoded: encoded) else { throw CocoaError(.fileReadCorruptFile) }
         let decoder = JSONDecoder()
         if name == "profile" {

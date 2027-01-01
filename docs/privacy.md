@@ -1,12 +1,20 @@
-# Life · OS 3.0 个人版隐私政策 / Privacy Policy
+# Life · OS 3.0 隐私政策 / Privacy Policy
 
-2027-01-01 更新 · 维护者 [Alex-cloud0413](https://github.com/Alex-cloud0413) · [English](#english)
+2027-01-02 更新 · 维护者 [Alex-cloud0413](https://github.com/Alex-cloud0413) · [English](#english)
 
 ## 设备与 iCloud
 
 Life · OS 在设备上保存账目、付款记录、复盘、对话、记忆、清单、任务、子任务、检查事项、正文、图片、排期和操作历史。预览版使用本地任务库。启用 iCloud 的版本通过 Apple CloudKit 同步到当前 Apple 账号的私有数据库。多台设备需登录同一账号，并为应用开启 iCloud。Apple 提供 iCloud 服务，适用其条款和隐私政策，数据占用用户的 iCloud 空间。
 
 开发者不接收这些任务内容，也不运营任务存储服务器。应用没有自建账号、广告、行为分析 SDK 或广告跟踪。界面偏好和 Agent 开关保存在设备上。用于合并操作的随机设备标识随操作历史同步，不用于跟踪。
+
+## 从轻账记升级
+
+通过原轻账记的 App Store 页面更新时，Life · OS 继续使用原应用的账本和私有 iCloud 容器。任务、日历与账本分别保存。开发版本使用的其他容器和环境不会自动与商店版合并。旧版复盘的授权不自动扩展到任务和对话。
+
+## 外币汇率
+
+查询外币汇率时，应用按币种向 fxapi.app 请求当前汇率，或向 api.frankfurter.dev 请求指定日期的历史汇率。请求中不包含账目金额、分类和备注。服务商可以接收到网络请求的 IP 地址。
 
 ## 图片、提醒与小组件
 
@@ -36,7 +44,7 @@ Mac 本地 Agent 接口默认关闭。启用后，同一 Mac 登录用户下的�
 
 ## English
 
-Life · OS 2.0 Personal Edition stores lists, tasks, subtasks, checklists, descriptions, images, schedules and change history on your devices. Preview uses local storage. With iCloud enabled, the app syncs through the current Apple Account’s private CloudKit database. Use the same account on each device. Apple provides iCloud under its own terms and privacy policy. Your data uses your iCloud storage.
+Life · OS 3.0 stores lists, tasks, images, schedules, transaction records, budgets, payments, subscriptions, reports, conversations, preferences and change history on your devices. Preview uses local storage. With iCloud enabled, the app syncs through the current Apple Account’s private CloudKit database. Use the same account on each device. Apple provides iCloud under its own terms and privacy policy. Your data uses your iCloud storage.
 
 The developer does not receive this content or operate a task storage server. The app has no separate account service, ads, analytics SDKs or ad tracking. Interface preferences and the agent setting stay on the device. A random device identifier travels with change history to merge edits.
 
@@ -44,6 +52,8 @@ Images you add can sync with tasks. Thumbnails and originals transfer separately
 
 Offline changes sync when connectivity returns. Edits and deletions propagate across devices, sometimes with a delay. You choose where to save exported backups. **Originals and full change history can preserve deleted content beyond the 30-day task recovery window.** Manage cloud data in iCloud storage settings and handle local copies and backups separately. Devices with local copies may upload them again. Uninstalling the app does not remove iCloud data. The developer cannot access or delete your private tasks for you.
 
-The Mac agent interface is off by default. Enabling it allows processes running as your Mac user to read and modify tasks, attachments and ledger data. Optional AI features can share relevant task text, schedules, financial information, reports, preferences and chat text with the provider you approve. Task images are excluded by default. Credentials sync via iCloud Keychain. Reports, conversations and memory sync via private iCloud. Deleting a chat retains separately saved preferences and principles until you remove them. An external agent may do so under its own policies. Disabling access cannot recall data already read.
+Updates from the MoneyNote App Store listing use the existing ledger and private iCloud container. Development installations in other containers or environments do not merge automatically. Authorization for the old review feature does not authorize task or chat analysis. Currency rate requests send currency codes to fxapi.app or currency codes and a historical date to api.frankfurter.dev. The services receive the network address, without entry amounts, categories or notes.
+
+The Mac agent interface is off by default. Enabling it allows processes running as your Mac user to read and modify tasks, attachments and ledger data. Optional AI features can share relevant task text, schedules, financial information, reports, preferences and chat text with the provider you approve. Task images are excluded by default. Credentials sync via iCloud Keychain. Reports, conversations and memory sync via private iCloud. Deleting a chat retains separately saved preferences and principles until you remove them. External agents process data under their own policies. Disabling access cannot recall data already read.
 
 GitHub hosts the source and support pages. Its policies apply to visits and submissions. Keep personal content, backups and credentials out of public issues. See [Support](support.md#english) to contact the maintainer.

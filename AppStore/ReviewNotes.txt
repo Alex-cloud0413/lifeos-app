@@ -1,0 +1,5 @@
+This update renames 轻账记 (MoneyNote) to Life · OS. It keeps the existing ledger and adds task planning, a calendar, and combined reviews. The UI is in Simplified Chinese.
+
+No developer account or sign-in is required for local task and bookkeeping features. Use 今天 to add a task for today and 日历 to view or reschedule it. In 记账, add an expense and check the ledger, budget, or installment details. The widget displays tasks. The share extension accepts images for a task.
+
+iCloud sync uses the user's private CloudKit database. The app does not provide an account system. The optional AI functions in 复盘 use a user-selected compatible model service. They require the user's own model configuration and API key, plus explicit consent for the selected provider. The app does not sell API keys. An earlier MoneyNote consent does not enable the expanded data scope. To inspect configuration and consent, open 复盘, then 关于我 and 模型设置. Settings > 隐私与数据 includes the privacy policy.
