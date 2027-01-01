@@ -1,6 +1,6 @@
 # Life · OS 个人版开发与验收
 
-开发分支 `codex/lifeos-personal` 从原仓库 `6db3c4e` 开始。保留原生 SwiftUI、事件存储和 Mac 本地 CLI。新版使用单独的应用标识、数据目录和云容器配置，首次启动为空。没有导入旧任务。
+个人版基于提交 `6db3c4e` 开发，后续开发与[工程恢复](resuming-development.md)统一以 `main` 为准。项目保留原生 SwiftUI、事件存储和 Mac 本地 CLI。新版使用单独的应用标识、数据目录和云容器配置，首次启动为空。没有导入旧任务。
 
 [需求原文](<../Life · OS 需求确认稿.md>) · [TickTick Mac 端 REA 证据](REA-TickTick.md) · [构建和试用](../README.md)
 

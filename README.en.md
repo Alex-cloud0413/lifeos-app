@@ -1,8 +1,8 @@
-> Archived 1.0 documentation. See the [personal edition](README.md) for the current development branch.
+> Version 1.0 archive. The [personal edition](README.md) uses `main` for all development. See [the recovery guide](docs/resuming-development.md) to clone or update it.
 
 # Life · OS
 
-**Maintenance status (2026-11-08): active development is paused.** The source remains available under MIT. See [resuming development](docs/resuming-development.md) to restore a checkout.
+Development of version 1.0 paused on November 8, 2026. Its source remains available under MIT.
 
 **Project-centered execution, with local agents helping organize and move work forward.**
 
@@ -24,13 +24,13 @@ People work in the app. Local agents use a CLI to inspect the same structure, cl
 
 There is no embedded AI model or required model API key. Use an agent that can run local commands. The app does not parse natural language and intentionally omits reminders, habit tracking, Pomodoro timers, countdowns, Eisenhower matrices, and fixed retrospective templates.
 
-## Try the local preview
+## Preview version 1.0
+
+Run these commands from the root of the extracted [1.0.0 (Build 17) source snapshot](https://github.com/Alex-cloud0413/lifeos-app/tree/6db3c4e6a1cb8dcb7c71df20a92407ee6ff50a0f).
 
 Requires macOS and full Xcode with Swift 6 (Xcode 16 or newer). The UI is currently primarily Chinese. Deployment targets are macOS 14 and iOS/iPadOS 17.
 
 ```sh
-git clone https://github.com/Alex-cloud0413/lifeos-app.git
-cd lifeos-app
 swift test
 zsh scripts/build.sh preview
 open build/PreviewDerivedData/Build/Products/Preview/Dayline.app

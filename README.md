@@ -1,12 +1,19 @@
 # Life · OS 个人版
 
-Mac 与 iPhone 上的个人任务、日历和图片记录。默认打开「今天」，通过本地 CLI 连接外部 Agent。当前为 2.0 开发分支，使用独立的本地目录、URL Scheme、备份格式和云端配置，不读取旧版或 TickTick 的数据。
+Mac 与 iPhone 上的个人任务、日历和图片记录。默认打开「今天」，通过本地 CLI 连接外部 Agent。个人版 2.0 使用独立的本地目录、URL Scheme、备份格式和云端配置，不读取旧版或 TickTick 的数据。
 
 [从 GitHub 恢复工程](docs/resuming-development.md) · [66 项产品需求](<Life · OS 需求确认稿.md>) · [REA 分析](docs/REA-TickTick.md) · [开发与验收记录](docs/personal-development.md) · [上一版说明](README.v1.md)
 
 ## 本机预览
 
-使用带 macOS 和 iOS SDK 的 Xcode。本次使用 Xcode 27.3，最低部署版本为 macOS 14 和 iOS 17。
+Mac 和 iPhone 统一从 `main` 拉取代码。已有本地仓库请按[更新步骤](docs/resuming-development.md#更新已有仓库)操作。首次获取源码时，在准备存放工程的目录中运行以下命令。
+
+```sh
+git clone --branch main https://github.com/Alex-cloud0413/lifeos-app.git
+cd lifeos-app
+```
+
+使用带 macOS 和 iOS SDK 的完整 Xcode。本次使用 Xcode 27.3，最低部署版本为 macOS 14 和 iOS 17。
 
 ```sh
 zsh scripts/build-personal.sh

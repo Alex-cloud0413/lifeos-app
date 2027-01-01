@@ -1,3 +1,5 @@
+> 这是 1.0 版存档。当前个人版以 `main` 为准，获取源码和更新步骤见[恢复开发](docs/resuming-development.md)。
+
 <p align="center"><img src="App/Assets.xcassets/AppIcon.appiconset/mac-128@2x.png" width="112" alt="Life · OS icon"></p>
 
 # Life · OS
@@ -8,7 +10,7 @@
 
 [隐私政策](docs/privacy.md) · [支持](docs/support.md) · [App Store 记录](docs/app-store.md) · [恢复开发](docs/resuming-development.md)
 
-**维护状态（2026-11-08）：暂停主动开发。** 源码继续以 MIT 许可证开放；后续是否恢复开发与发行另行决定。
+1.0 版于 2026 年 11 月 8 日暂停开发，源码继续以 MIT 许可证开放。
 
 Life · OS 是面向 macOS 和 iOS 的原生个人执行管理 App。它把长期关注的方向、阶段性专项和具体行动连接起来：先确定正在推进什么，再决定下一步做什么，日期按需安排。
 
@@ -42,13 +44,13 @@ Life · OS 是面向 macOS 和 iOS 的原生个人执行管理 App。它把长�
 
 没有内置模型，也不要求模型 API Key。你可以连接能运行本地命令的 Agent。Agent 的理解和规划来自你选择的工具；App 本身不做自然语言识别。当前不包含提醒、习惯打卡、番茄钟、倒数日、四象限或固定复盘模块。
 
-## 快速开始：本机预览
+## 旧版本机预览
+
+以下命令仅适用于已解压的 [1.0.0（Build 17）源码快照](https://github.com/Alex-cloud0413/lifeos-app/tree/6db3c4e6a1cb8dcb7c71df20a92407ee6ff50a0f)，请在快照根目录运行。
 
 需要 macOS 和完整 Xcode（包含 Swift 6 工具链；Xcode 16 或更新版本）。如果装有多套 Xcode，请先让 `xcode-select` 或 `DEVELOPER_DIR` 指向要使用的版本。
 
 ```sh
-git clone https://github.com/Alex-cloud0413/lifeos-app.git
-cd lifeos-app
 swift test
 zsh scripts/build.sh preview
 open build/PreviewDerivedData/Build/Products/Preview/Dayline.app
