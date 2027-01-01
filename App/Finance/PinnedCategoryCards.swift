@@ -23,6 +23,11 @@ struct PinnedCategoryCards: View {
     private var pins = PinnedPreferences()
     @Query private var categories: [CategoryModel]
     @State private var showing = false
+
+    init(records: [TxRecord]) {
+        self.records = records
+    }
+
     var body: some View {
         let names = pins.names(in: categories)
         if !names.isEmpty {
